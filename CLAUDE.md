@@ -1,0 +1,54 @@
+# AmpAi
+
+Narzędzie dla trenera ampfutbolu: ogląda nagranie, zaznacza zdarzenia, dostaje raport i układa odprawę.
+Teraz trwa **etap 1**: wersja manualna, bez AI.
+
+Źródła prawdy (tylko lokalnie, folder `docs/` nie trafia do repozytorium; przeczytaj odpowiedni fragment przed pracą nad funkcją):
+
+- `docs/AmpAi zakres etapu 1.md`: ekrany, zdarzenia, model danych, podział na tygodnie, przypadki do przetestowania
+- `docs/AmpAi plan projektu i nauki AI Engineeringu.md`: szerszy plan i przepisy ampfutbolu
+
+## Współpraca
+
+- Rozmawiaj po polsku. Krótko wyjaśniaj, co robi każda część i dlaczego.
+- Przed nową funkcją przedstaw plan i poczekaj na zgodę. Przy istotnym wyborze pokaż dwa warianty i rekomendację.
+- Pracuj małymi krokami i tylko w zakresie bieżącego tygodnia. Pomysły spoza zakresu zgłaszaj, nie wdrażaj.
+- Nowa zależność wymaga uzasadnienia i zgody.
+
+## Technologia
+
+- React i TypeScript w trybie `strict`; boisko i wykresy w SVG.
+- Aplikacja działa w całości w przeglądarce, na GitHub Pages. W etapie 1 nie ma backendu, kont ani AI.
+- Dane trenera są w IndexedDB, a kopią zapasową jest pobierany plik analizy.
+- Teksty w interfejsie po polsku, nazwy w kodzie po angielsku.
+
+## Zasady danych
+
+- Miejsce zdarzenia zapisuj w procentach długości i szerokości boiska. Na metry przelicza je kod według wymiarów z danego meczu.
+- W danych drużyna przy piłce zawsze atakuje w prawo. Obraca się tylko widok.
+- Każde zdarzenie ma pola „źródło” i „zatwierdzone”.
+- Długość połowy i wymiary boiska są ustawieniami meczu, nigdy stałymi w kodzie.
+- Przerwy w grze nie zmieniają minuty meczu.
+- Statystyki liczy zwykły, przetestowany kod.
+- Plik analizy ma numer wersji formatu. Nowa wersja aplikacji musi otwierać starsze dane.
+- To nie jest piłka 11-osobowa: nie ma spalonego, wślizg to przewinienie, a z autu wznawia się nogą.
+
+## Prywatność i YouTube
+
+- Repozytorium ma być publiczne. Commituj tylko to, co potrzebne do działania i zrozumienia kodu; nigdy `docs/`. Nie dodawaj do niego analiz trenerów, prawdziwych nazwisk, kluczy ani haseł. W testach używaj zmyślonych danych.
+- Nie zapisuj informacji o niepełnosprawności zawodników.
+- Nagrań z YouTube nie pobieraj. Odtwarzacza nie zasłaniaj i nie modyfikuj.
+
+## Testy
+
+- Logika (czas, współrzędne, statystyki, format pliku) wymaga testów, także przypadków brzegowych z dokumentu zakresu.
+- Naprawa błędu zaczyna się od testu, który go odtwarza.
+- Nie usuwaj ani nie osłabiaj testu tylko po to, by przeszedł.
+- Publikacja następuje wyłącznie po przejściu wszystkich sprawdzeń.
+- Mów wprost, co sprawdzono, a czego nie.
+
+## Komendy
+
+- `npm run dev`: aplikacja lokalnie pod adresem `/ampai/`
+- `npm run lint`, `npm run typecheck`, `npm test`, `npm run build`: sprawdzenia; są niezależne, więc uruchamiaj je równolegle
+- `.github/workflows/ci.yml`: te same sprawdzenia i publikacja z gałęzi `main`

@@ -1,0 +1,11 @@
+# Dokumenty robocze, tylko lokalnie
+docs/
+
+node_modules/
+dist/
+coverage/
+*.local
+*.local.*
+.env*
+*.log
+*.tsbuildinfo

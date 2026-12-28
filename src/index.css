@@ -391,6 +391,38 @@ textarea {
   border-top: 2px solid color-mix(in srgb, currentColor 50%, transparent);
 }
 
+/* The whole heading opens and closes the section, but it still looks like a heading. */
+.section-toggle {
+  display: flex;
+  align-items: center;
+  gap: 0.75rem;
+  width: 100%;
+  padding: 0.25rem 0;
+  border: 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  background: none;
+  color: inherit;
+  font-weight: inherit;
+  text-align: left;
+  cursor: pointer;
+}
+
+/* Drawn with borders, because a text arrow would be read out with the heading. */
+.section-toggle::before {
+  content: '';
+  flex: none;
+  width: 0.4em;
+  height: 0.4em;
+  margin-left: 0.2em;
+  border: solid;
+  border-width: 0 2px 2px 0;
+  transform: rotate(-45deg);
+}
+
+.section-toggle[aria-expanded='true']::before {
+  transform: rotate(45deg);
+}
+
 .report-video {
   max-width: 45rem;
   margin-top: 1rem;
@@ -548,6 +580,18 @@ textarea {
 
   .report h3 {
     break-after: avoid;
+  }
+
+  .section-toggle {
+    min-height: 0;
+    padding: 0;
+    border: 0;
+    /* A heading opened with the keyboard still has the focus while printing. */
+    outline: none;
+  }
+
+  .section-toggle::before {
+    display: none;
   }
 
   .report-pair {

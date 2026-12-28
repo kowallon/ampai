@@ -1,4 +1,4 @@
-import { useEffect, useId, useRef, useState, type ComponentType, type ReactNode } from 'react'
+import { useEffect, useRef, useState, type ComponentType, type ReactNode } from 'react'
 import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
 import { formatTime } from '../player/time'
 import type { PlayerCommands } from '../player/useYouTubePlayer'
@@ -15,6 +15,7 @@ import {
   getTeamName,
 } from './matchLabels'
 import { LoadMessage, SaveMessage } from './MatchStatus'
+import { ReportSection, type SectionState } from './ReportSection'
 import {
   AssistsTable,
   ComparisonTable,
@@ -64,6 +65,18 @@ export function ReportScreen({ id, unsavedRef }: ReportScreenProps) {
   )
 }
 
+const SECTION_IDS = [
+  'comparison',
+  'shots',
+  'directions',
+  'set-pieces',
+  'players',
+  'assists',
+  'highlights',
+  'notes',
+] as const
+type SectionId = (typeof SECTION_IDS)[number]
+
 type ReportProps = {
   match: Match
   onChange: (update: (match: Match) => Match) => void
@@ -78,6 +91,13 @@ function Report({ match, onChange, children }: ReportProps) {
   const [shownShotId, setShownShotId] = useState<string | null>(null)
   const stats = calculateStats(match)
   const [hidesRival, setHidesRival] = useState(false)
+  const [openIds, setOpenIds] = useState<readonly SectionId[]>(['comparison'])
+  const section = (id: SectionId): SectionState => ({
+    id,
+    isOpen: openIds.includes(id),
+    onToggle: () =>
+      setOpenIds((ids) => (ids.includes(id) ? ids.filter((other) => other !== id) : [...ids, id])),
+  })
   const rival: TeamSide = match.ownTeam === 'home' ? 'away' : 'home'
   // Everything below that belongs to a team goes through this list, so nothing hidden can stay.
   const sides = hidesRival ? [match.ownTeam] : [match.ownTeam, rival]
@@ -98,6 +118,7 @@ function Report({ match, onChange, children }: ReportProps) {
       <button className="no-print" type="button" onClick={() => window.print()}>
         Drukuj lub zapisz jako PDF
       </button>
+      <p className="hint no-print">PDF zawiera tylko rozwinięte sekcje.</p>
       <label className="checkbox no-print">
         <input
           type="checkbox"
@@ -123,13 +144,22 @@ function Report({ match, onChange, children }: ReportProps) {
 
       <Warnings match={match} stats={stats} sides={sides} />
 
-      <section aria-labelledby="comparison-heading">
-        <h3 id="comparison-heading">Porównanie drużyn</h3>
+      <div className="controls no-print" onClick={releaseFocusAfterMouseClick}>
+        <button type="button" onClick={() => setOpenIds(SECTION_IDS)}>
+          Rozwiń wszystko
+        </button>
+        <button type="button" onClick={() => setOpenIds([])}>
+          Zwiń wszystko
+        </button>
+      </div>
+
+      <ReportSection section={section('comparison')} title="Porównanie drużyn">
         <ComparisonTable match={match} stats={stats} sides={sides} />
         <OwnGoals match={match} stats={stats} sides={sides} />
-      </section>
+      </ReportSection>
 
       <ShotMaps
+        section={section('shots')}
         match={match}
         sides={sides}
         shownId={shownShotId}
@@ -137,35 +167,38 @@ function Report({ match, onChange, children }: ReportProps) {
         onClearShown={() => setShownShotId(null)}
       />
 
-      <section aria-labelledby="directions-heading">
-        <h3 id="directions-heading">Kierunek strzałów</h3>
+      <ReportSection section={section('directions')} title="Kierunek strzałów">
         <p className="hint">
           Strony bramki to jej skrajne trzecie części, a środek to część środkowa. „Nisko” to
           dolna połowa bramki, a „wysoko” górna i strzały nad nią. Z kilku strzałów nie wynika jeszcze
           wniosek.
         </p>
         <TeamTables match={match} stats={stats} sides={sides} Table={DirectionsTable} />
-      </section>
+      </ReportSection>
 
-      <section aria-labelledby="set-pieces-heading">
-        <h3 id="set-pieces-heading">Stałe fragmenty</h3>
+      <ReportSection section={section('set-pieces')} title="Stałe fragmenty">
         <p className="hint">Kolumny „Strzał” i „Gol” mówią, ile fragmentów się tak skończyło.</p>
         <SetPiecesTable match={match} stats={stats} sides={sides} />
-      </section>
+      </ReportSection>
 
-      <section aria-labelledby="players-heading">
-        <h3 id="players-heading">Zawodnicy</h3>
+      <ReportSection section={section('players')} title="Zawodnicy">
         <TeamTables match={match} stats={stats} sides={sides} Table={PlayersTable} />
-      </section>
+      </ReportSection>
 
-      <section aria-labelledby="assists-heading">
-        <h3 id="assists-heading">Skąd padały asysty</h3>
+      <ReportSection section={section('assists')} title="Skąd padały asysty">
         <TeamTables match={match} stats={stats} sides={sides} Table={AssistsTable} />
-      </section>
+      </ReportSection>
 
-      <Highlights match={match} sides={sides} canSeek={player !== null} onShow={show} />
+      <Highlights
+        section={section('highlights')}
+        match={match}
+        sides={sides}
+        canSeek={player !== null}
+        onShow={show}
+      />
 
       <CoachNotes
+        section={section('notes')}
         notes={match.coachNotes}
         onNotes={(coachNotes) => onChange((current) => ({ ...current, coachNotes }))}
       />
@@ -194,6 +227,7 @@ function TeamTables({ match, stats, sides, Table }: TeamTablesProps) {
 }
 
 type ShotMapsProps = {
+  section: SectionState
   match: Match
   sides: TeamSide[]
   shownId: string | null
@@ -202,7 +236,7 @@ type ShotMapsProps = {
 }
 
 /** The filters change only the maps; the tables always show the whole match. */
-function ShotMaps({ match, sides, shownId, onShow, onClearShown }: ShotMapsProps) {
+function ShotMaps({ section, match, sides, shownId, onShow, onClearShown }: ShotMapsProps) {
   const [filter, setFilter] = useState(ALL_SHOTS)
   const shots = sortEvents(match.events).filter(
     (event): event is Shot => event.type === 'shot' && sides.includes(event.team),
@@ -214,8 +248,7 @@ function ShotMaps({ match, sides, shownId, onShow, onClearShown }: ShotMapsProps
     : describeFilter(filter)
 
   return (
-    <section aria-labelledby="shots-heading">
-      <h3 id="shots-heading">Mapa strzałów</h3>
+    <ReportSection section={section} title="Mapa strzałów">
       <p className="hint">
         Każda drużyna atakuje w prawo, w obu połowach. Strzałka prowadzi od podania do gola, a linia
         przerywana od strzału do bramki. Kliknij strzał, aby zobaczyć tylko jego i przewinąć film.
@@ -254,7 +287,7 @@ function ShotMaps({ match, sides, shownId, onShow, onClearShown }: ShotMapsProps
           />
         ))}
       </div>
-    </section>
+    </ReportSection>
   )
 }
 
@@ -296,21 +329,22 @@ function OwnGoals({ match, stats: { total }, sides }: StatsProps) {
 }
 
 type HighlightsProps = {
+  section: SectionState
   match: Match
   sides: TeamSide[]
   canSeek: boolean
   onShow: (event: MatchEvent) => void
 }
 
-function Highlights({ match, sides, canSeek, onShow }: HighlightsProps) {
+function Highlights({ section, match, sides, canSeek, onShow }: HighlightsProps) {
   const events = getHighlights(match.events).filter(({ team }) => sides.includes(team))
   return (
-    <section
+    <ReportSection
+      section={section}
+      title="Gole i wyróżnione zdarzenia"
       className="report-events"
-      aria-labelledby="highlights-heading"
       onClick={releaseFocusAfterMouseClick}
     >
-      <h3 id="highlights-heading">Najważniejsze akcje</h3>
       <p className="hint no-print">
         {events.length === 0
           ? 'Nie ma goli ani akcji oznaczonych gwiazdką na liście w ekranie meczu.'
@@ -346,20 +380,22 @@ function Highlights({ match, sides, canSeek, onShow }: HighlightsProps) {
           )
         })}
       </ul>
-    </section>
+    </ReportSection>
   )
 }
 
-function CoachNotes({ notes, onNotes }: { notes: string; onNotes: (notes: string) => void }) {
-  const id = useId()
+type CoachNotesProps = {
+  section: SectionState
+  notes: string
+  onNotes: (notes: string) => void
+}
+
+function CoachNotes({ section, notes, onNotes }: CoachNotesProps) {
   return (
     // Without notes the heading would be printed above an empty place.
-    <section className={notes.trim() ? undefined : 'no-print'}>
-      <h3>
-        <label htmlFor={id}>Wnioski trenera</label>
-      </h3>
+    <ReportSection section={section} title="Wnioski trenera" isPrinted={notes.trim() !== ''}>
       <textarea
-        id={id}
+        aria-label="Wnioski trenera"
         className="coach-notes no-print"
         rows={6}
         value={notes}
@@ -367,6 +403,6 @@ function CoachNotes({ notes, onNotes }: { notes: string; onNotes: (notes: string
       />
       {/* A printed text field would cut a longer text. */}
       <p className="print-only printed-notes">{notes}</p>
-    </section>
+    </ReportSection>
   )
 }

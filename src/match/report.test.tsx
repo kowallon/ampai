@@ -67,14 +67,22 @@ async function open(changes: Partial<Match> = {}) {
   await screen.findByRole('heading', { name: /^Raport/ })
 }
 
+/** Most sections start closed, so tests of their contents open them all first. */
+async function openExpanded(changes?: Partial<Match>) {
+  await open(changes)
+  fireEvent.click(screen.getByRole('button', { name: 'Rozwiń wszystko' }))
+}
+
 const region = (name: string) => within(screen.getByRole('region', { name }))
 const row = (section: string, name: string) =>
   region(section)
     .getByRole('row', { name: new RegExp(`^${name}`) })
     .textContent
 
+const notes = () => screen.getByRole('textbox', { name: 'Wnioski trenera' })
+
 test('raport pokazuje porównanie drużyn, zawodników i mapy strzałów', async () => {
-  await open()
+  await openExpanded()
 
   // Home: first half, second half, total; then the same for the away team.
   expect(row('Porównanie drużyn', 'Gole')).toBe('Gole101000')
@@ -93,7 +101,7 @@ test('raport pokazuje porównanie drużyn, zawodników i mapy strzałów', async
 })
 
 test('strzały z obu połów są na mapie po tej samej stronie', async () => {
-  await open()
+  await openExpanded()
   const map = screen.getByRole('img', { name: /Czerwoni/ })
   const places = [...map.querySelectorAll('.shot')].map((shot) => shot.getAttribute('transform'))
 
@@ -103,7 +111,7 @@ test('strzały z obu połów są na mapie po tej samej stronie', async () => {
 })
 
 test('kliknięcie akcji przewija film, a link prowadzi do tej samej sekundy', async () => {
-  await open()
+  await openExpanded()
   const highlight = { name: '1. połowa, minuta 6 · Strzał · Czerwoni · nr 7 · Gol · asysta: nr 10' }
   expect(screen.getByRole('button', highlight)).toBeDisabled()
   await waitFor(() => expect(FakePlayer.last.destroyed).toBe(false))
@@ -117,9 +125,9 @@ test('kliknięcie akcji przewija film, a link prowadzi do tej samej sekundy', as
   )
 })
 
-test('najważniejsze akcje to gole i akcje z gwiazdką, w kolejności nagrania', async () => {
-  await open({ events: [secondHalfShot, { ...loss, highlighted: true, note: 'Zły wybór' }, goal] })
-  const items = region('Najważniejsze akcje').getAllByRole('listitem')
+test('wyróżnione zdarzenia to gole i akcje z gwiazdką, w kolejności nagrania', async () => {
+  await openExpanded({ events: [secondHalfShot, { ...loss, highlighted: true, note: 'Zły wybór' }, goal] })
+  const items = region('Gole i wyróżnione zdarzenia').getAllByRole('listitem')
 
   expect(items).toHaveLength(2)
   expect(items[0]).toHaveTextContent('Gol')
@@ -127,7 +135,7 @@ test('najważniejsze akcje to gole i akcje z gwiazdką, w kolejności nagrania',
 })
 
 test('niezgodny wynik i nieuzupełniona asysta dają ostrzeżenia', async () => {
-  await open({ score: { home: 2, away: null }, events: [{ ...goal, assist: null }] })
+  await openExpanded({ score: { home: 2, away: null }, events: [{ ...goal, assist: null }] })
   const notes = screen.getAllByRole('note').map((note) => note.textContent)
 
   expect(notes[0]).toMatch(/Zapisane gole \(1:0\).*meczu \(2:\?\)/)
@@ -135,7 +143,7 @@ test('niezgodny wynik i nieuzupełniona asysta dają ostrzeżenia', async () => 
 })
 
 test('samobój zgadza się z wynikiem i jest wyjaśniony', async () => {
-  await open({
+  await openExpanded({
     score: { home: 0, away: 1 },
     events: [{ ...goal, team: 'away', result: 'own-goal', playerNumber: null, assist: null }],
   })
@@ -147,7 +155,7 @@ test('samobój zgadza się z wynikiem i jest wyjaśniony', async () => {
 
 test('raport bez akcji, nazw, wyniku i filmu się otwiera', async () => {
   const empty = createMatch('a', '2026-12-28')
-  await open({ ...empty })
+  await openExpanded({ ...empty })
 
   expect(screen.getAllByText('Brak strzałów.')).toHaveLength(2)
   expect(row('Stałe fragmenty', 'Rożny')).toBe('Rożny000000')
@@ -155,19 +163,20 @@ test('raport bez akcji, nazw, wyniku i filmu się otwiera', async () => {
 })
 
 test('wnioski trenera zostają po odświeżeniu i są w wersji do druku', async () => {
-  await open()
-  fireEvent.change(screen.getByLabelText('Wnioski trenera'), { target: { value: 'Więcej\nstrzałów ' } })
+  await openExpanded()
+  fireEvent.change(notes(), { target: { value: 'Więcej\nstrzałów ' } })
   await waitFor(async () => expect((await loadMatch('a'))?.coachNotes).toBe('Więcej\nstrzałów '))
   cleanup()
   render(<App />)
+  fireEvent.click(await screen.findByRole('button', { name: 'Wnioski trenera' }))
 
-  expect(await screen.findByLabelText('Wnioski trenera')).toHaveValue('Więcej\nstrzałów ')
+  expect(notes()).toHaveValue('Więcej\nstrzałów ')
   expect(document.querySelector('.printed-notes')).toHaveTextContent('Więcej strzałów')
 })
 
 test('przycisk drukuje, a tytuł strony jest nazwą pliku tylko w raporcie', async () => {
   const print = vi.spyOn(window, 'print').mockImplementation(() => {})
-  await open()
+  await openExpanded()
   fireEvent.click(screen.getByRole('button', { name: /PDF/ }))
   expect(print).toHaveBeenCalledOnce()
   expect(document.title).toBe('Raport- Czerwoni – Niebiescy 1-0, 28.12.2026')
@@ -196,7 +205,7 @@ const rivalGoal: Shot = {
 }
 
 test('kierunek strzałów i linie na mapie pochodzą z zapisanego celu', async () => {
-  await open({ events: [{ ...goal, aim: 0, aimHeight: 70, goalkeeperHand: 'right' }, secondHalfShot, loss] })
+  await openExpanded({ events: [{ ...goal, aim: 0, aimHeight: 70, goalkeeperHand: 'right' }, secondHalfShot, loss] })
 
   expect(row('Kierunek strzałów', 'Z boku, krótki słupek')).toBe('Z boku, krótki słupek111')
   expect(row('Kierunek strzałów', 'W stronę ręki 1')).toBe('W stronę ręki111')
@@ -209,7 +218,7 @@ test('kierunek strzałów i linie na mapie pochodzą z zapisanego celu', async (
 })
 
 test('linie stref są w jednej trzeciej boiska o wymiarach z meczu', async () => {
-  await open({ pitch: { lengthMeters: 54, widthMeters: 36 } })
+  await openExpanded({ pitch: { lengthMeters: 54, widthMeters: 36 } })
   const lines = [...map('Czerwoni')!.querySelectorAll('.pitch-zones line')]
   const at = (name: string) => lines.map((line) => Number(line.getAttribute(name)).toFixed(3))
 
@@ -218,7 +227,7 @@ test('linie stref są w jednej trzeciej boiska o wymiarach z meczu', async () =>
 })
 
 test('filtry zmieniają mapę z legendą, a nie tabele, i da się je cofnąć', async () => {
-  await open()
+  await openExpanded()
   filter('Wynik strzału', 'Gole')
   expect(map('Czerwoni')).toHaveAccessibleName('Mapa strzałów, Czerwoni: Gol: 1')
   expect(region('Mapa strzałów').getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Gol: 1'])
@@ -239,7 +248,7 @@ test('filtry zmieniają mapę z legendą, a nie tabele, i da się je cofnąć', 
 })
 
 test('kliknięcie strzału na mapie lub liście pokazuje tylko ten strzał i przewija film', async () => {
-  await open()
+  await openExpanded()
   await waitFor(() => expect(FakePlayer.last.destroyed).toBe(false))
   FakePlayer.last.ready()
   fireEvent.click(map('Czerwoni')!.querySelector('.shot')!)
@@ -247,7 +256,7 @@ test('kliknięcie strzału na mapie lub liście pokazuje tylko ten strzał i prz
   expect(map('Czerwoni')).toHaveAccessibleName('Mapa strzałów, Czerwoni: Obroniony: 1')
   expect(region('Mapa strzałów').getByRole('status')).toHaveTextContent('jeden strzał, 2. połowa')
 
-  fireEvent.click(region('Najważniejsze akcje').getByRole('button', { name: /Gol/ }))
+  fireEvent.click(region('Gole i wyróżnione zdarzenia').getByRole('button', { name: /· Gol ·/ }))
   expect(FakePlayer.last.seeks).toEqual([2100, 600])
   expect(map('Czerwoni')).toHaveAccessibleName('Mapa strzałów, Czerwoni: Gol: 1')
 
@@ -257,7 +266,7 @@ test('kliknięcie strzału na mapie lub liście pokazuje tylko ten strzał i prz
 })
 
 test('„Ukryj dane rywala” usuwa go z raportu, gdy własna drużyna to goście', async () => {
-  await open({
+  await openExpanded({
     ownTeam: 'away',
     score: { home: 2, away: 1 },
     events: [{ ...goal, assist: null }, secondHalfShot, loss, rivalGoal],
@@ -273,7 +282,7 @@ test('„Ukryj dane rywala” usuwa go z raportu, gdy własna drużyna to gości
   expect(map('Niebiescy')).toBeInTheDocument()
   expect(row('Porównanie drużyn', 'Gole')).toBe('Gole101')
   expect(row('Stałe fragmenty', 'Rożny')).toBe('Rożny000')
-  expect(region('Najważniejsze akcje').getAllByRole('listitem')).toHaveLength(1)
+  expect(region('Gole i wyróżnione zdarzenia').getAllByRole('listitem')).toHaveLength(1)
   // The rival is only in the title, in the score warning and next to the checkbox.
   const visible = document.querySelector('.report')!.cloneNode(true) as Element
   visible.querySelectorAll('h2, .no-print').forEach((element) => element.remove())
@@ -284,4 +293,53 @@ test('„Ukryj dane rywala” usuwa go z raportu, gdy własna drużyna to gości
 
   fireEvent.click(hide)
   expect(map('Czerwoni')).toBeInTheDocument()
+})
+
+const toggle = (name: string) => screen.getByRole('button', { name })
+const printed = (name: string) =>
+  screen.getByRole('region', { name }).closest('.no-print') === null
+
+test('po otwarciu rozwinięte jest tylko porównanie, a drukują się tylko rozwinięte sekcje', async () => {
+  await open()
+  const states = [...document.querySelectorAll('.section-toggle')].map((button) => [
+    button.textContent,
+    button.getAttribute('aria-expanded'),
+  ])
+
+  expect(states).toEqual([
+    ['Porównanie drużyn', 'true'],
+    ['Mapa strzałów', 'false'],
+    ['Kierunek strzałów', 'false'],
+    ['Stałe fragmenty', 'false'],
+    ['Zawodnicy', 'false'],
+    ['Skąd padały asysty', 'false'],
+    ['Gole i wyróżnione zdarzenia', 'false'],
+    ['Wnioski trenera', 'false'],
+  ])
+  expect(region('Porównanie drużyn').getByRole('table')).toBeVisible()
+  expect(region('Zawodnicy').queryByRole('table')).not.toBeInTheDocument()
+  expect([printed('Porównanie drużyn'), printed('Zawodnicy')]).toEqual([true, false])
+
+  fireEvent.click(toggle('Zawodnicy'))
+  expect(toggle('Zawodnicy')).toHaveAttribute('aria-expanded', 'true')
+  expect(region('Zawodnicy').getAllByRole('table')[0]).toBeVisible()
+  expect(printed('Zawodnicy')).toBe(true)
+
+  fireEvent.click(toggle('Zwiń wszystko'))
+  expect(screen.queryByRole('table')).not.toBeInTheDocument()
+  expect(printed('Porównanie drużyn')).toBe(false)
+})
+
+test('zwinięcie sekcji nie kasuje filtrów mapy ani wniosków', async () => {
+  await openExpanded()
+  filter('Wynik strzału', 'Gole')
+  expect(printed('Wnioski trenera')).toBe(false)
+  fireEvent.change(notes(), { target: { value: 'Szybciej' } })
+  expect(printed('Wnioski trenera')).toBe(true)
+  fireEvent.click(toggle('Zwiń wszystko'))
+  expect(map('Czerwoni')).not.toBeInTheDocument()
+  fireEvent.click(toggle('Rozwiń wszystko'))
+
+  expect(map('Czerwoni')).toHaveAccessibleName('Mapa strzałów, Czerwoni: Gol: 1')
+  expect(notes()).toHaveValue('Szybciej')
 })

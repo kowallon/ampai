@@ -16,6 +16,7 @@ import {
   createEvent,
   findDraftProblem,
   getPlayerNumbers,
+  needsPlayer,
   putEvent,
   rememberAdded,
   setDraftTeam,
@@ -31,11 +32,11 @@ import {
   describeEvent,
   describeMatchTime,
   EVENT_LABELS,
+  getTeamName,
   LOSS_RESULT_LABELS,
   SET_PIECE_KIND_LABELS,
   SET_PIECE_RESULT_LABELS,
   SHOT_RESULT_LABELS,
-  TEAM_LABELS,
 } from './matchLabels'
 import { useKeyShortcuts } from './useKeyShortcuts'
 
@@ -268,26 +269,28 @@ type DraftFieldsProps = {
 function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
   const change = (changes: Partial<EventDraft>) => onDraft({ ...draft, ...changes })
   const teamLabels = {
-    home: match.teams.home.name || TEAM_LABELS.home,
-    away: match.teams.away.name || TEAM_LABELS.away,
+    home: getTeamName(match, 'home'),
+    away: getTeamName(match, 'away'),
   }
+  const isOwnGoal = draft.type === 'shot' && draft.shotResult === 'own-goal'
 
   return (
     <>
       <Choices
-        label={TEAM_QUESTIONS[draft.type]}
+        label={isOwnGoal ? 'Dla kogo gol?' : TEAM_QUESTIONS[draft.type]}
         options={toOptions(teamLabels)}
         chosen={draft.team}
         onChoose={(team) => onDraft(setDraftTeam(draft, team))}
       />
-      {draft.type === 'set-piece' ? (
+      {draft.type === 'set-piece' && (
         <Choices
           label="Rodzaj"
           options={toOptions(SET_PIECE_KIND_LABELS)}
           chosen={draft.setPieceKind}
           onChoose={(setPieceKind) => change({ setPieceKind })}
         />
-      ) : (
+      )}
+      {needsPlayer(draft) && (
         <Choices
           // Numbers depend on the team, but "unknown" can be chosen before it.
           label={draft.team ? 'Zawodnik' : 'Zawodnik (numery po wybraniu drużyny)'}

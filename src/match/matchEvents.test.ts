@@ -64,6 +64,7 @@ test('pełny strzał ma wszystkie pola zdarzenia', () => {
     note: '',
     source: 'human',
     approved: true,
+    highlighted: false,
   })
 })
 
@@ -176,6 +177,7 @@ const savedEvents: MatchEvent[] = [
     note: 'dobitka',
     source: 'ai',
     approved: false,
+    highlighted: false,
   },
   {
     id: 'rozny',
@@ -188,6 +190,7 @@ const savedEvents: MatchEvent[] = [
     note: '',
     source: 'human',
     approved: true,
+    highlighted: false,
   },
   {
     id: 'strata',
@@ -200,6 +203,7 @@ const savedEvents: MatchEvent[] = [
     note: '',
     source: 'human',
     approved: true,
+    highlighted: false,
   },
 ]
 

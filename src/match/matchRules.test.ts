@@ -140,6 +140,7 @@ function withEventAt(match: Match, seconds: number): Match {
     note: '',
     source: 'human',
     approved: true,
+    highlighted: false,
   }
   return { ...match, events: [event] }
 }

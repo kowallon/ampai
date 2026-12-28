@@ -1,7 +1,7 @@
 import type { VideoLink } from '../player/youtubeLink'
 
 /** Increase when the shape of Match changes, and convert older matches in matchUpgrade.ts. */
-export const MATCH_FORMAT_VERSION = 3
+export const MATCH_FORMAT_VERSION = 4
 
 export type TeamSide = 'home' | 'away'
 
@@ -46,12 +46,14 @@ type EventBase = {
   id: string
   /** Second of the recording. The match minute is always calculated from it. */
   seconds: number
-  /** The team that shoots, takes the set piece or loses the ball. */
+  /** The team that shoots, takes the set piece or loses the ball; for an own goal, the one that gets it. */
   team: TeamSide
   position: PitchPosition
   note: string
   source: 'human' | 'ai'
   approved: boolean
+  /** Chosen by the coach for the report. Goals are always there, so they do not need it. */
+  highlighted: boolean
 }
 
 /** Null as the player number means "unknown". "None" is e.g. a goal straight from a free kick. */
@@ -61,9 +63,10 @@ export type Assist =
 
 export type Shot = EventBase & {
   type: 'shot'
-  /** Null means "unknown", because the number is not always visible. */
+  /** Null means "unknown", because the number is not always visible. Always null for an own goal. */
   playerNumber: number | null
-  result: 'goal' | 'saved' | 'missed' | 'blocked'
+  /** An own goal is a goal of this team, but nobody in it took a shot. */
+  result: 'goal' | 'saved' | 'missed' | 'blocked' | 'own-goal'
   /** The set piece that led to this shot. */
   setPieceId: string | null
   /** Null means "not filled in": the shot is not a goal, or it was saved before assists existed. */

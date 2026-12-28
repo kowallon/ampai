@@ -18,6 +18,7 @@ const base = {
   note: '',
   source: 'human',
   approved: true,
+  highlighted: false,
 } as const
 
 const shotAt = (seconds: number, changes: Partial<Shot> = {}): Shot => ({

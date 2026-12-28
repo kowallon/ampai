@@ -24,6 +24,7 @@ function fullMatch(): Match {
       note: '',
       source: 'human',
       approved: true,
+      highlighted: false,
       playerNumber: 7,
       result: 'goal',
       setPieceId: null,
@@ -120,7 +121,7 @@ test('odczytany mecz jest taki sam jak zapisany', async () => {
 
 test('mecz w wersji 1 otwiera się z pustą listą zdarzeń i niczego nie traci', async () => {
   await saveOld(matchInVersion1())
-  const upgraded = { ...matchInVersion1(), formatVersion: 3, events: [] }
+  const upgraded = { ...matchInVersion1(), formatVersion: 4, events: [] }
 
   expect(await loadMatch('stary-mecz')).toEqual(upgraded)
   expect(await listMatches()).toEqual([upgraded])
@@ -132,8 +133,12 @@ test('mecz w wersji 2 zachowuje akcje, a jego gole mają nieuzupełnioną asyst�
   const [corner, goal, loss] = old.events
   const upgraded = {
     ...old,
-    formatVersion: 3,
-    events: [corner, { ...goal, assist: null }, loss],
+    formatVersion: 4,
+    events: [
+      { ...corner, highlighted: false },
+      { ...goal, assist: null, highlighted: false },
+      { ...loss, highlighted: false },
+    ],
   }
 
   expect(await loadMatch('stary-mecz')).toEqual(upgraded)
@@ -205,4 +210,13 @@ test('próbny zapis wykrywa zablokowaną pamięć', async () => {
   })
 
   expect(await canSaveMatches()).toBe(false)
+})
+
+test('mecz w wersji 3 zachowuje asysty, a akcje nie mają gwiazdki', async () => {
+  const { events, ...old } = fullMatch()
+  const [goal] = events
+  const { highlighted: _, ...oldGoal } = goal!
+  await saveOld({ ...old, formatVersion: 3, events: [oldGoal] })
+
+  expect(await loadMatch('mecz-1')).toEqual(fullMatch())
 })

@@ -1,7 +1,7 @@
 import { useState } from 'react'
 import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
 import type { Match, MatchEvent } from './match'
-import { sortEvents } from './matchEvents'
+import { isGoal, sortEvents } from './matchEvents'
 import { describeEvent, describeMatchTime } from './matchLabels'
 
 type EventListProps = {
@@ -12,6 +12,8 @@ type EventListProps = {
   disabled: boolean
   onShow: (event: MatchEvent) => void
   onEdit: (event: MatchEvent) => void
+  /** Adds the event to the report or takes it out. */
+  onHighlight: (id: string) => void
   onDelete: (id: string) => void
 }
 
@@ -22,6 +24,7 @@ export function EventList({
   disabled,
   onShow,
   onEdit,
+  onHighlight,
   onDelete,
 }: EventListProps) {
   const [idToConfirm, setIdToConfirm] = useState<string | null>(null)
@@ -34,13 +37,24 @@ export function EventList({
           ? 'Nie ma jeszcze żadnej akcji.'
           : disabled
             ? 'Najpierw zapisz albo anuluj otwartą akcję.'
-            : 'Kliknij akcję, aby przewinąć film i zobaczyć jej miejsce na boisku.'}
+            : 'Kliknij akcję, aby przewinąć film i zobaczyć jej miejsce na boisku. Gwiazdka dodaje ją do najważniejszych akcji w raporcie; gole są tam zawsze.'}
       </p>
       <ul className="event-list">
         {sortEvents(match.events).map((event) => {
           const description = describeEvent(match, event)
+          const inReport = isGoal(event) || event.highlighted
           return (
             <li key={event.id}>
+              <button
+                type="button"
+                className="event-star"
+                disabled={disabled || isGoal(event)}
+                aria-pressed={inReport}
+                aria-label={`W raporcie: ${description}`}
+                onClick={() => onHighlight(event.id)}
+              >
+                {inReport ? '★' : '☆'}
+              </button>
               <button
                 type="button"
                 className="event-show"

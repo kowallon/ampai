@@ -4,7 +4,7 @@ import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import { installFakeYouTube, removeFakeYouTube } from '../player/fakeYouTube'
 import { createMatch, type Match } from './match'
-import { listMatches, saveMatch } from './matchStore'
+import { listMatches, loadMatch, saveMatch } from './matchStore'
 
 beforeEach(() => {
   history.replaceState(null, '', '/')
@@ -178,4 +178,22 @@ test('adres nieistniejącego meczu daje komunikat i drogę powrotu', async () =>
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Tego meczu nie ma')
   expect(screen.getByRole('link', { name: /lista meczów/i })).toBeInTheDocument()
+})
+
+test('nazwa drużyny ma podpowiedzi z innych meczów, ale można wpisać nową', async () => {
+  const other = createMatch('b', '2026-11-30')
+  other.teams.home.name = 'Czerwoni'
+  other.teams.away.name = 'Niebiescy'
+  const current = createMatch('a', '2026-12-28')
+  current.teams.away.name = 'czerwoni'
+  await saveMatch(other)
+  await saveMatch(current)
+  history.replaceState(null, '', '/#mecz=a')
+  render(<App />)
+  const field = (await screen.findAllByLabelText('Nazwa drużyny'))[0] as HTMLInputElement
+  await waitFor(() => expect(field.list).not.toBeNull())
+
+  expect([...field.list!.options].map(({ value }) => value)).toEqual(['Czerwoni', 'Niebiescy'])
+  type(field, 'Zieloni')
+  await waitFor(async () => expect((await loadMatch('a'))?.teams.home.name).toBe('Zieloni'))
 })

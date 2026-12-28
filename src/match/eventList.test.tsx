@@ -21,7 +21,7 @@ afterEach(() => {
   removeFakeYouTube()
 })
 
-const base = { note: '', source: 'human', approved: true } as const
+const base = { note: '', source: 'human', approved: true, highlighted: false } as const
 const shot: MatchEvent = {
   ...base,
   id: 'strzal',
@@ -389,4 +389,28 @@ test('dawny gol można poprawić bez podawania asysty albo ją uzupełnić', asy
       assist: { kind: 'pass', playerNumber: null, position: { x: 60, y: 30 } },
     },
   ])
+})
+
+test('gwiazdka dodaje akcję do raportu, zostaje po edycji i da się ją zdjąć', async () => {
+  await openWithPlayer()
+  const star = () => list().getByRole('button', { name: /^W raporcie: 10:00/ })
+  expect(star()).toHaveAttribute('aria-pressed', 'false')
+  fireEvent.click(star())
+  expect(star()).toHaveAttribute('aria-pressed', 'true')
+
+  clickInList(/^Popraw: 10:00/)
+  type('Notatka', 'x')
+  clickInForm('Zapisz')
+  await expectSaved([corner, { ...shot, note: 'x', highlighted: true }])
+
+  fireEvent.click(star())
+  await expectSaved([corner, { ...shot, note: 'x' }])
+})
+
+test('gol jest w raporcie zawsze, więc jego gwiazdki nie da się zdjąć', async () => {
+  await open({ events: [{ ...shot, result: 'goal' } as MatchEvent] })
+  const star = list().getByRole('button', { name: /^W raporcie/ })
+
+  expect(star).toBeDisabled()
+  expect(star).toHaveAttribute('aria-pressed', 'true')
 })

@@ -4,7 +4,10 @@ import type { Parsed } from './matchFields'
 type InputProps = Pick<
   ComponentProps<'input'>,
   'type' | 'inputMode' | 'placeholder' | 'max' | 'className'
->
+> & {
+  /** Shown by the browser while typing; any other text can still be typed. */
+  suggestions?: string[]
+}
 
 type FieldProps<Value> = InputProps & {
   label: string
@@ -42,7 +45,14 @@ type TextFieldProps = InputProps & {
 }
 
 /** Only shows the text and the error; the parent component keeps them. */
-export function TextField({ label, text, error, onText, ...input }: TextFieldProps) {
+export function TextField({
+  label,
+  text,
+  error,
+  onText,
+  suggestions = [],
+  ...input
+}: TextFieldProps) {
   const id = useId()
 
   return (
@@ -54,9 +64,17 @@ export function TextField({ label, text, error, onText, ...input }: TextFieldPro
         value={text}
         onChange={(event) => onText(event.target.value)}
         autoComplete="off"
+        list={suggestions.length > 0 ? `${id}-suggestions` : undefined}
         aria-invalid={error !== null}
         aria-describedby={error === null ? undefined : `${id}-error`}
       />
+      {suggestions.length > 0 && (
+        <datalist id={`${id}-suggestions`}>
+          {suggestions.map((suggestion) => (
+            <option key={suggestion} value={suggestion} />
+          ))}
+        </datalist>
+      )}
       {error !== null && (
         <p className="error" role="alert" id={`${id}-error`}>
           {error} Tej zmiany nie zapisano.

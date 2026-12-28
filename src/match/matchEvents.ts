@@ -92,7 +92,7 @@ export function editEvent(match: Match, event: MatchEvent): EventDraft {
     timeText: formatTime(event.seconds),
     position: getScreenPosition(match, event),
     team: event.team,
-    player: event.type === 'set-piece' ? null : (event.playerNumber ?? 'unknown'),
+    player: getSavedPlayer(event),
     setPieceKind: event.type === 'set-piece' ? event.kind : null,
     shotResult: event.type === 'shot' ? event.result : null,
     setPieceResult: event.type === 'set-piece' ? event.result : null,
@@ -138,7 +138,7 @@ export function findDraftProblem(match: Match, draft: EventDraft): string | null
   if (!draft.team) missing.push('drużyna')
   if (draft.type === 'set-piece') {
     if (!draft.setPieceKind) missing.push('rodzaj')
-  } else if (!hasPlayer(match, draft)) {
+  } else if (needsPlayer(draft) && !hasPlayer(match, draft)) {
     missing.push('zawodnik')
   }
   if (!getResult(draft)) missing.push('wynik')
@@ -168,8 +168,9 @@ export function createEvent(match: Match, draft: EventDraft, newId: string): Par
     note: draft.note.trim(),
     source: original?.source ?? ('human' as const),
     approved: original?.approved ?? true,
+    highlighted: original?.highlighted ?? false,
   }
-  const playerNumber = draft.player === 'unknown' ? null : draft.player
+  const playerNumber = draft.player === 'unknown' || !needsPlayer(draft) ? null : draft.player
 
   switch (draft.type) {
     case 'shot':
@@ -256,6 +257,23 @@ export function undoAdded(events: MatchEvent[], { id, setPieceResult }: AddedEve
   )
 }
 
+/** Chooses the event for the report, or takes it out. */
+export function toggleHighlighted(events: MatchEvent[], id: string): MatchEvent[] {
+  return events.map((event) =>
+    event.id === id ? { ...event, highlighted: !event.highlighted } : event,
+  )
+}
+
+/** Any goal of the team, also one scored by the other team into its own net. */
+export function isGoal(event: MatchEvent): boolean {
+  return event.type === 'shot' && (event.result === 'goal' || event.result === 'own-goal')
+}
+
+/** Events shown in the report: all goals and those chosen by the coach. */
+export function getHighlights(events: MatchEvent[]): MatchEvent[] {
+  return sortEvents(events.filter((event) => isGoal(event) || event.highlighted))
+}
+
 /** In the order of the recording; events from the same second stay in the order of adding. */
 export function sortEvents(events: MatchEvent[]): MatchEvent[] {
   return events.toSorted((a, b) => a.seconds - b.seconds)
@@ -271,6 +289,17 @@ export function getPlayerNumbers(match: Match, { team, original }: EventDraft): 
   const saved = original && original.type !== 'set-piece' ? original.playerNumber : null
   const isMissing = saved !== null && original?.team === team && !numbers.includes(saved)
   return isMissing ? [...numbers, saved] : numbers
+}
+
+/** An own goal belongs to a player of the other team, so there is no number to choose. */
+export function needsPlayer({ type, shotResult }: EventDraft): boolean {
+  return type !== 'set-piece' && !(type === 'shot' && shotResult === 'own-goal')
+}
+
+/** For an own goal there is no answer yet, in case the coach changes it to another result. */
+function getSavedPlayer(event: MatchEvent): EventDraft['player'] {
+  if (event.type === 'set-piece' || event.result === 'own-goal') return null
+  return event.playerNumber ?? 'unknown'
 }
 
 /** A number removed from the team in the meantime counts as not chosen. */

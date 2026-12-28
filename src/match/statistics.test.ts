@@ -1,0 +1,179 @@
+import { expect, test } from 'vitest'
+import { changeHalves } from './eventPlaces'
+import { setDirection } from './halfTimes'
+import {
+  createMatch,
+  type Assist,
+  type DangerousLoss,
+  type Match,
+  type MatchEvent,
+  type SetPiece,
+  type Shot,
+  type TeamSide,
+} from './match'
+import { removeEvent } from './matchEvents'
+import { calculateStats, getSector } from './statistics'
+
+const base = {
+  position: { x: 80, y: 50 },
+  note: '',
+  source: 'human',
+  approved: true,
+  highlighted: false,
+} as const
+const FIRST = 200
+const SECOND = 2100
+
+function shot(
+  id: string,
+  team: TeamSide,
+  seconds: number,
+  result: Shot['result'],
+  playerNumber: number | null,
+  changes: Partial<Shot> = {},
+): Shot {
+  return { ...base, id, type: 'shot', team, seconds, result, playerNumber, setPieceId: null, assist: null, ...changes }
+}
+
+function setPiece(
+  id: string,
+  team: TeamSide,
+  seconds: number,
+  kind: SetPiece['kind'],
+  result: SetPiece['result'],
+): SetPiece {
+  return { ...base, id, type: 'set-piece', team, seconds, kind, result }
+}
+
+function loss(id: string, team: TeamSide, seconds: number, playerNumber: number | null): DangerousLoss {
+  return { ...base, id, type: 'dangerous-loss', team, seconds, playerNumber, result: 'goal' }
+}
+
+function pass(playerNumber: number | null, x: number, y: number): Assist {
+  return { kind: 'pass', playerNumber, position: { x, y } }
+}
+
+function testMatch(events: MatchEvent[]): Match {
+  const match = createMatch('mecz-1', '2026-12-28')
+  Object.assign(match.halves[0], { startSeconds: 100, endSeconds: 1300 })
+  Object.assign(match.halves[1], { startSeconds: 2000, endSeconds: 3200 })
+  return { ...match, events }
+}
+
+/** Counted by hand: home 3 goals (1 + 2), 5 shots (3 + 2); away 1 goal, an own goal, no shots on target. */
+const match = testMatch([
+  setPiece('rozny-1', 'home', FIRST, 'corner', 'shot'),
+  shot('gol-1', 'home', FIRST + 5, 'goal', 7, { setPieceId: 'rozny-1', assist: pass(10, 99, 1) }),
+  shot('obrona-1', 'home', FIRST + 60, 'saved', 7),
+  shot('blok-1', 'home', FIRST + 90, 'blocked', null),
+  setPiece('rozny-2', 'home', FIRST + 120, 'corner', 'lost'),
+  loss('strata-1', 'home', FIRST + 150, 10),
+  shot('samoboj', 'away', FIRST + 155, 'own-goal', null),
+  setPiece('karny', 'home', SECOND, 'penalty', 'shot'),
+  shot('gol-2', 'home', SECOND + 5, 'goal', 10, { setPieceId: 'karny', assist: { kind: 'none' } }),
+  shot('gol-3', 'home', SECOND + 60, 'goal', 7),
+  setPiece('wolny', 'away', SECOND + 90, 'free-kick', 'shot'),
+  shot('pudlo', 'away', SECOND + 95, 'missed', 9, { setPieceId: 'wolny' }),
+])
+
+test('liczby drużyn zgadzają się z ręcznym liczeniem, razem i w połowach', () => {
+  const { total, halves } = calculateStats(match)
+  const numbers = (period: typeof total, side: TeamSide) => {
+    const { goals, shots, shotsOnTarget, dangerousLosses } = period[side]
+    return [goals, shots, shotsOnTarget, dangerousLosses]
+  }
+
+  expect(numbers(total, 'home')).toEqual([3, 5, 4, 1])
+  expect(numbers(halves[0], 'home')).toEqual([1, 3, 2, 1])
+  expect(numbers(halves[1], 'home')).toEqual([2, 2, 2, 0])
+  expect(numbers(total, 'away')).toEqual([1, 1, 0, 0])
+  expect(numbers(halves[0], 'away')).toEqual([1, 0, 0, 0])
+  expect(numbers(halves[1], 'away')).toEqual([0, 1, 0, 0])
+})
+
+test('samobój jest golem drużyny, ale nie strzałem, zawodnikiem ani brakującą asystą', () => {
+  const { away } = calculateStats(match).halves[0]
+
+  expect(away).toMatchObject({ goals: 1, ownGoalsOfOpponent: 1, shots: 0, players: [] })
+  expect(away.assists).toMatchObject({ passes: 0, none: 0, unfilled: 0 })
+})
+
+test('stałe fragmenty: liczba, strzały i gole', () => {
+  const { total } = calculateStats(match)
+  const nothing = { count: 0, shots: 0, goals: 0 }
+
+  expect(total.home.setPieces).toEqual({
+    corner: { count: 2, shots: 1, goals: 1 },
+    penalty: { count: 1, shots: 1, goals: 1 },
+    'free-kick': nothing,
+    'kick-in': nothing,
+  })
+  expect(total.away.setPieces['free-kick']).toEqual({ count: 1, shots: 1, goals: 0 })
+})
+
+test('dobitka po tym samym fragmencie nie liczy go drugi raz', () => {
+  const { home } = calculateStats(
+    testMatch([
+      setPiece('rozny', 'home', 200, 'corner', 'shot'),
+      shot('a', 'home', 203, 'saved', 7, { setPieceId: 'rozny' }),
+      shot('b', 'home', 205, 'goal', 7, { setPieceId: 'rozny' }),
+    ]),
+  ).total
+
+  expect(home.setPieces.corner).toEqual({ count: 1, shots: 1, goals: 1 })
+  expect(home.shots).toBe(2)
+})
+
+test('zawodnicy są po kolei według numeru, a nieznany na końcu', () => {
+  expect(calculateStats(match).total.home.players).toEqual([
+    { number: 7, shots: 3, goals: 2, assists: 0, dangerousLosses: 0 },
+    { number: 10, shots: 1, goals: 1, assists: 1, dangerousLosses: 1 },
+    { number: null, shots: 1, goals: 0, assists: 0, dangerousLosses: 0 },
+  ])
+})
+
+test('gole z asystą, bez asysty i nieuzupełnione są liczone osobno', () => {
+  const { assists } = calculateStats(match).total.home
+
+  expect(assists).toMatchObject({ passes: 1, none: 1, unfilled: 1 })
+  expect(assists.sectors.attack).toEqual({ left: 1, center: 0, right: 0 })
+})
+
+test('gol cofnięty po VAR znika z goli razem z asystą', () => {
+  const corrected = match.events.map((event) =>
+    event.id === 'gol-1' ? { ...(event as Shot), result: 'missed' as const, assist: null } : event,
+  )
+  for (const events of [corrected, removeEvent(match.events, 'gol-1')]) {
+    const { home } = calculateStats({ ...match, events }).total
+    expect(home.goals).toBe(2)
+    expect(home.assists.passes).toBe(0)
+    expect(home.setPieces.corner.goals).toBe(0)
+  }
+})
+
+test.each([
+  [0, 0, 'defence', 'left'],
+  [33.3, 33.3, 'defence', 'left'],
+  [100 / 3, 100 / 3, 'middle', 'center'],
+  [50, 50, 'middle', 'center'],
+  [200 / 3, 200 / 3, 'attack', 'right'],
+  [66.6, 66.6, 'middle', 'center'],
+  [100, 100, 'attack', 'right'],
+  [100, 0, 'attack', 'left'],
+])('miejsce %d, %d należy do jednego sektora: %s, %s', (x, y, zone, lane) => {
+  expect(getSector({ x, y })).toEqual({ zone, lane })
+})
+
+test('mecz bez akcji ma same zera', () => {
+  const { total } = calculateStats(createMatch('pusty', '2026-12-28'))
+
+  expect(total.home).toMatchObject({ goals: 0, shots: 0, shotsOnTarget: 0, players: [] })
+  expect(total.home).toEqual(total.away)
+})
+
+test('kierunek ataku w drugiej połowie nie zmienia liczb', () => {
+  const turned = changeHalves(match, setDirection(match.halves, 2, 'right'))
+
+  expect(calculateStats(turned).halves[0]).toEqual(calculateStats(match).halves[0])
+  expect(calculateStats(turned).total.home.goals).toBe(3)
+})

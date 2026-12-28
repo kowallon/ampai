@@ -11,13 +11,15 @@ import { EventForm } from './EventForm'
 import { EventList } from './EventList'
 import { getScreenAssist, getScreenPosition } from './eventPlaces'
 import type { Match, MatchEvent } from './match'
-import { editEvent, removeEvent, type EventDraft } from './matchEvents'
+import { editEvent, removeEvent, toggleHighlighted, type EventDraft } from './matchEvents'
+import { reportAddress } from './matchAddress'
 import { parseVideo } from './matchFields'
 import { MatchForm } from './MatchForm'
 import { describeMatchTime, formatMatchTitle } from './matchLabels'
 import { getShownHalf } from './matchMinute'
+import { LoadMessage, SaveMessage } from './MatchStatus'
 import { Pitch } from './Pitch'
-import { useSavedMatch, type SaveStatus, type UnsavedMatchRef } from './useSavedMatch'
+import { useSavedMatch, type UnsavedMatchRef } from './useSavedMatch'
 
 type MatchScreenProps = {
   id: string
@@ -41,18 +43,12 @@ export function MatchScreen({ id, unsavedRef }: MatchScreenProps) {
     <>
       <a href="#">← Lista meczów</a>
 
-      {loadProblem && (
-        <p className="error" role="alert">
-          {loadProblem === 'missing'
-            ? 'Tego meczu nie ma w tej przeglądarce. Mógł zostać usunięty.'
-            : 'Nie udało się odczytać meczu. Odśwież stronę i spróbuj ponownie.'}
-        </p>
-      )}
-      {!match && !loadProblem && <p role="status">Otwieranie meczu…</p>}
+      {!match && <LoadMessage problem={loadProblem} />}
 
       {match && (
         <>
           <h2>{formatMatchTitle(match)}</h2>
+          <a href={reportAddress(id)}>Raport z meczu →</a>
           <form className="link-row" onSubmit={reopenVideo}>
             <Field
               label="Link do nagrania na YouTube"
@@ -134,6 +130,7 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
             describeTime={(seconds) => describeMatchTime(match, seconds)}
             onSecond={setSecond}
             onCommands={onPlayer}
+            hint="Na pełnym ekranie nie działają klawisze S, F, T, P i Z."
           />
         )}
         <div>
@@ -165,29 +162,13 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
         disabled={draft !== null}
         onShow={show}
         onEdit={(event) => openDraft(editEvent(match, event))}
+        onHighlight={(id) =>
+          onChange((current) => ({ ...current, events: toggleHighlighted(current.events, id) }))
+        }
         onDelete={(id) =>
           onChange((current) => ({ ...current, events: removeEvent(current.events, id) }))
         }
       />
     </>
-  )
-}
-
-function SaveMessage({ status, onRetry }: { status: SaveStatus; onRetry: () => void }) {
-  if (status === 'failed') {
-    return (
-      <p className="error" role="alert">
-        Nie udało się zapisać zmian. Są tylko na tym ekranie i znikną po zamknięciu strony.{' '}
-        <button type="button" onClick={onRetry}>
-          Zapisz ponownie
-        </button>
-      </p>
-    )
-  }
-  return (
-    <p className="save-status" role="status">
-      {status === 'saving' && 'Zapisywanie…'}
-      {status === 'saved' && 'Zapisano'}
-    </p>
   )
 }

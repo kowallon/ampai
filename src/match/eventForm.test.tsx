@@ -257,3 +257,36 @@ test('gol z asystą: drugie kliknięcie zaznacza podanie, a miejsce strzału mo�
     ]),
   )
 })
+
+test('samobój nie pyta o zawodnika ani asystę i zapisuje się bez strzelca', async () => {
+  await open()
+  press('s')
+  choose('Kto strzela?', 'Goście')
+  choose('Wynik', 'Samobój rywala')
+  expect(form().getByRole('group', { name: 'Dla kogo gol?' })).toBeInTheDocument()
+  expect(form().queryByRole('group', { name: /Zawodnik/ })).not.toBeInTheDocument()
+  expect(form().queryByRole('group', { name: 'Asysta?' })).not.toBeInTheDocument()
+  clickPitch(95, 50)
+  save()
+
+  expect(isOpen()).toBe(false)
+  await waitFor(async () =>
+    expect(await savedEvents()).toMatchObject([
+      { team: 'away', result: 'own-goal', playerNumber: null, assist: null },
+    ]),
+  )
+})
+
+test('samobój poprawiony na gola wymaga strzelca i asysty', async () => {
+  await open()
+  press('s')
+  choose('Kto strzela?', 'Gospodarze')
+  choose('Wynik', 'Samobój rywala')
+  clickPitch(95, 50)
+  save()
+  fireEvent.click(await screen.findByRole('button', { name: /^Popraw/ }))
+  choose('Wynik', 'Gol')
+  save()
+
+  expect(form().getByRole('alert')).toHaveTextContent('Brakuje: zawodnik, asysta.')
+})

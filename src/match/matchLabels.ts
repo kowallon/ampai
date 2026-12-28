@@ -15,6 +15,7 @@ export const SHOT_RESULT_LABELS: Record<Shot['result'], string> = {
   saved: 'Obroniony',
   missed: 'Niecelny',
   blocked: 'Zablokowany',
+  'own-goal': 'Samobój rywala',
 }
 
 export const ASSIST_LABELS: Record<Assist['kind'], string> = {
@@ -41,9 +42,13 @@ export const LOSS_RESULT_LABELS: Record<DangerousLoss['result'], string> = {
   goal: 'Gol rywala',
 }
 
+export function getTeamName({ teams }: Pick<Match, 'teams'>, side: TeamSide): string {
+  return teams[side].name || TEAM_LABELS[side]
+}
+
 /** "Czerwoni – Niebiescy 2:0"; the score appears when both numbers are known. */
 export function formatMatchTitle({ teams, score }: Pick<Match, 'teams' | 'score'>): string {
-  const names = `${teams.home.name || TEAM_LABELS.home} – ${teams.away.name || TEAM_LABELS.away}`
+  const names = `${getTeamName({ teams }, 'home')} – ${getTeamName({ teams }, 'away')}`
   return score.home === null || score.away === null ? names : `${names} ${score.home}:${score.away}`
 }
 
@@ -58,10 +63,14 @@ export function describeMatchTime(
 
 /** "10:00 · Strzał · Czerwoni · nr 7 · Gol", with the time of the recording. */
 export function describeEvent(match: Pick<Match, 'teams'>, event: MatchEvent): string {
+  return `${formatTime(event.seconds)} · ${describeAction(match, event)}`
+}
+
+/** The same without the time, for places that show it separately. */
+export function describeAction(match: Pick<Match, 'teams'>, event: MatchEvent): string {
   return [
-    formatTime(event.seconds),
     EVENT_LABELS[event.type],
-    match.teams[event.team].name || TEAM_LABELS[event.team],
+    getTeamName(match, event.team),
     ...describeDetails(event),
   ].join(' · ')
 }
@@ -70,7 +79,7 @@ function describeDetails(event: MatchEvent): string[] {
   switch (event.type) {
     case 'shot':
       return [
-        describePlayer(event.playerNumber),
+        ...(event.result === 'own-goal' ? [] : [describePlayer(event.playerNumber)]),
         SHOT_RESULT_LABELS[event.result],
         ...(event.setPieceId === null ? [] : ['po stałym fragmencie']),
         ...(event.result === 'goal' ? [describeAssist(event.assist)] : []),

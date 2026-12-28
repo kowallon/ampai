@@ -29,6 +29,7 @@ const goal: Shot = {
   note: '',
   source: 'human',
   approved: true,
+  highlighted: false,
 }
 
 /** Halves from 100 to 1300 (home attacks right) and from 2000 to 3200 seconds (left). */
@@ -44,7 +45,7 @@ function testMatch(events: Match['events'] = []): Match {
 function setPiece(kind: SetPiece['kind'], seconds = 200): SetPiece {
   const { team, note, source, approved } = goal
   const position = { x: 100, y: 0 }
-  return { id: 'fragment', type: 'set-piece', seconds, team, note, source, approved, position, kind, result: 'kept' }
+  return { id: 'fragment', type: 'set-piece', seconds, team, note, source, approved, highlighted: false, position, kind, result: 'kept' }
 }
 
 /** A new goal of the home team, without an answer about the assist. */

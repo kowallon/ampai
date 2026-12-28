@@ -26,9 +26,17 @@ type VideoPlayerProps = {
   onSecond: (seconds: number) => void
   /** Lets other parts of the screen use the video; null when it is not ready. Must be stable. */
   onCommands: (commands: PlayerCommands | null) => void
+  /** Added to the description of the shortcuts. */
+  hint?: string
 }
 
-export function VideoPlayer({ link, describeTime, onSecond, onCommands }: VideoPlayerProps) {
+export function VideoPlayer({
+  link,
+  describeTime,
+  onSecond,
+  onCommands,
+  hint,
+}: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const { status, isPlaying, rate, time, duration, commands } = useYouTubePlayer(containerRef, link)
   const isReady = status === 'ready'
@@ -88,7 +96,7 @@ export function VideoPlayer({ link, describeTime, onSecond, onCommands }: VideoP
       <GoToTime duration={duration} disabled={!isReady} onGoTo={commands.seekTo} />
       <p className="hint">
         Spacja: odtwórz lub zatrzymaj. Strzałki w lewo i w prawo: przewiń o {SEEK_STEP_SECONDS} s.
-        Na pełnym ekranie nie działają klawisze S, F, T, P i Z.
+        {hint && ` ${hint}`}
       </p>
     </section>
   )

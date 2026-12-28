@@ -1,3 +1,4 @@
+import { useEffect, useState } from 'react'
 import { Field } from './Field'
 import type { Match, Team, TeamSide } from './match'
 import {
@@ -11,6 +12,8 @@ import {
   parseText,
 } from './matchFields'
 import { TEAM_LABELS } from './matchLabels'
+import { listMatches } from './matchStore'
+import { getTeamNames } from './teamNames'
 
 type MatchFormProps = {
   match: Match
@@ -18,6 +21,8 @@ type MatchFormProps = {
 }
 
 export function MatchForm({ match, onChange }: MatchFormProps) {
+  const teamNames = useSavedTeamNames(match.id)
+
   return (
     <form className="match-form" onSubmit={(event) => event.preventDefault()}>
       <div className="fields">
@@ -38,8 +43,8 @@ export function MatchForm({ match, onChange }: MatchFormProps) {
       </div>
 
       <div className="fields">
-        <TeamFields side="home" match={match} onChange={onChange} />
-        <TeamFields side="away" match={match} onChange={onChange} />
+        <TeamFields side="home" match={match} teamNames={teamNames} onChange={onChange} />
+        <TeamFields side="away" match={match} teamNames={teamNames} onChange={onChange} />
       </div>
 
       <div className="fields">
@@ -73,7 +78,30 @@ export function MatchForm({ match, onChange }: MatchFormProps) {
   )
 }
 
-function TeamFields({ side, match, onChange }: MatchFormProps & { side: TeamSide }) {
+/** Names from the other matches; this one would suggest what the coach is just typing. */
+function useSavedTeamNames(currentId: string): string[] {
+  const [names, setNames] = useState<string[]>([])
+
+  useEffect(() => {
+    let cancelled = false
+    listMatches().then(
+      (matches) => {
+        if (!cancelled) setNames(getTeamNames(matches.filter(({ id }) => id !== currentId)))
+      },
+      // Suggestions are only a help, so without them the form simply works as before.
+      () => {},
+    )
+    return () => {
+      cancelled = true
+    }
+  }, [currentId])
+
+  return names
+}
+
+type TeamFieldsProps = MatchFormProps & { side: TeamSide; teamNames: string[] }
+
+function TeamFields({ side, match, teamNames, onChange }: TeamFieldsProps) {
   const team = match.teams[side]
   const changeTeam = (changes: Partial<Team>) =>
     onChange((current) => ({
@@ -86,6 +114,7 @@ function TeamFields({ side, match, onChange }: MatchFormProps & { side: TeamSide
       <legend>{TEAM_LABELS[side]}</legend>
       <Field
         label="Nazwa drużyny"
+        suggestions={teamNames}
         initialText={team.name}
         parse={parseText}
         onValue={(name) => changeTeam({ name })}

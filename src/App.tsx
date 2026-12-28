@@ -1,13 +1,14 @@
 import { useEffect, useRef, useState } from 'react'
 import { createMatch, type Match } from './match/match'
-import { matchAddress, useOpenMatchId } from './match/matchAddress'
+import { matchAddress, useOpenMatch } from './match/matchAddress'
 import { getToday } from './match/matchLabels'
 import { MatchList } from './match/MatchList'
 import { MatchScreen } from './match/MatchScreen'
 import { canSaveMatches } from './match/matchStore'
+import { ReportScreen } from './match/ReportScreen'
 
 export function App() {
-  const openMatchId = useOpenMatchId()
+  const open = useOpenMatch()
   const unsavedRef = useRef<Match | null>(null)
   const [isStorageBlocked, setIsStorageBlocked] = useState(false)
 
@@ -34,8 +35,10 @@ export function App() {
         </p>
       )}
 
-      {openMatchId ? (
-        <MatchScreen key={openMatchId} id={openMatchId} unsavedRef={unsavedRef} />
+      {open?.screen === 'report' ? (
+        <ReportScreen key={open.id} id={open.id} unsavedRef={unsavedRef} />
+      ) : open ? (
+        <MatchScreen key={open.id} id={open.id} unsavedRef={unsavedRef} />
       ) : (
         <>
           <p>Analiza meczów ampfutbolu dla trenerów. Pierwsza wersja jest w budowie.</p>

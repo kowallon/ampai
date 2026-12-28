@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState, type SubmitEvent } from 'react'
 import { releaseFocus, releaseFocusAfterMouseClick } from './releaseFocus'
 import { formatTime, parseTime } from './time'
+import { useKeyboardAfterVideoClick } from './useKeyboardAfterVideoClick'
 import { SEEK_STEP_SECONDS, usePlayerShortcuts } from './usePlayerShortcuts'
 import { useYouTubePlayer, type PlayerCommands, type PlayerErrorKind } from './useYouTubePlayer'
 import type { VideoLink } from './youtubeLink'
@@ -21,15 +22,21 @@ type VideoPlayerProps = {
   link: VideoLink
   /** Text shown next to the time, for a full second of the recording. */
   describeTime: (seconds: number) => string
+  /** Called with every new full second of the recording. Must be stable. */
+  onSecond: (seconds: number) => void
   /** Lets other parts of the screen use the video; null when it is not ready. Must be stable. */
   onCommands: (commands: PlayerCommands | null) => void
 }
 
-export function VideoPlayer({ link, describeTime, onCommands }: VideoPlayerProps) {
+export function VideoPlayer({ link, describeTime, onSecond, onCommands }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const { status, isPlaying, rate, time, duration, commands } = useYouTubePlayer(containerRef, link)
   const isReady = status === 'ready'
+  const second = Math.floor(time)
   usePlayerShortcuts(commands, isReady)
+  useKeyboardAfterVideoClick(containerRef)
+
+  useEffect(() => onSecond(second), [second, onSecond])
 
   useEffect(() => {
     if (!isReady) return
@@ -62,7 +69,7 @@ export function VideoPlayer({ link, describeTime, onCommands }: VideoPlayerProps
           {formatTime(time)}
           {duration > 0 && ` / ${formatTime(duration)}`}
         </span>
-        <span className="match-minute">{describeTime(Math.floor(time))}</span>
+        <span className="match-minute">{describeTime(second)}</span>
         <div className="toggles" role="group" aria-label="Tempo">
           {RATES.map((value) => (
             <button
@@ -81,7 +88,7 @@ export function VideoPlayer({ link, describeTime, onCommands }: VideoPlayerProps
       <GoToTime duration={duration} disabled={!isReady} onGoTo={commands.seekTo} />
       <p className="hint">
         Spacja: odtwórz lub zatrzymaj. Strzałki w lewo i w prawo: przewiń o {SEEK_STEP_SECONDS} s.
-        Po kliknięciu w film działają skróty YouTube, które mogą przewijać o 10 s.
+        Na pełnym ekranie nie działają klawisze S, F, T, P i Z.
       </p>
     </section>
   )

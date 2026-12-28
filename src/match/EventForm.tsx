@@ -1,0 +1,396 @@
+import { useEffect, useId, useRef, useState } from 'react'
+import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
+import { formatTime } from '../player/time'
+import type { PlayerCommands } from '../player/useYouTubePlayer'
+import { findSimilarEvents, getLinkedIds, getLinkOptions, setDraftLink } from './eventHints'
+import { TextField } from './Field'
+import type { Match, MatchEvent } from './match'
+import {
+  createEvent,
+  findDraftProblem,
+  getPlayerNumbers,
+  putEvent,
+  rememberAdded,
+  setDraftTeam,
+  setDraftTime,
+  startDraft,
+  undoAdded,
+  type AddedEvent,
+  type EventDraft,
+} from './matchEvents'
+import { parseOptionalTime } from './matchFields'
+import {
+  describeEvent,
+  describeMatchTime,
+  EVENT_LABELS,
+  LOSS_RESULT_LABELS,
+  SET_PIECE_KIND_LABELS,
+  SET_PIECE_RESULT_LABELS,
+  SHOT_RESULT_LABELS,
+  TEAM_LABELS,
+} from './matchLabels'
+import { useKeyShortcuts } from './useKeyShortcuts'
+
+const EVENT_KEYS = { s: 'shot', f: 'set-piece', t: 'dangerous-loss' } as const
+
+/** Asks about the team in a way that leaves no doubt whose event it is. */
+const TEAM_QUESTIONS: Record<MatchEvent['type'], string> = {
+  shot: 'Kto strzela?',
+  'set-piece': 'Kto wykonuje?',
+  'dangerous-loss': 'Kto stracił piłkę?',
+}
+
+type EventFormProps = {
+  match: Match
+  /** Null until the video is ready. */
+  player: PlayerCommands | null
+  /** Kept by the parent, because the pitch and the list also need it. */
+  draft: EventDraft | null
+  /** Starts a draft and pauses the video. */
+  onOpen: (draft: EventDraft) => void
+  onDraft: (draft: EventDraft) => void
+  /** Ends the draft, saved or not, and lets the video play on. */
+  onClose: () => void
+  onChange: (update: (match: Match) => Match) => void
+}
+
+export function EventForm({
+  match,
+  player,
+  draft,
+  onOpen,
+  onDraft,
+  onClose,
+  onChange,
+}: EventFormProps) {
+  const sectionRef = useRef<HTMLElement>(null)
+  const [startProblem, setStartProblem] = useState<string | null>(null)
+  /** What is missing is shown only after the first try to save. */
+  const [triedToSave, setTriedToSave] = useState(false)
+  /** Says what was just added, corrected or undone. */
+  const [message, setMessage] = useState('')
+  /** The only event that Z may remove. It is found by id, because it may be corrected later. */
+  const [added, setAdded] = useState<AddedEvent | null>(null)
+  const lastAdded = match.events.find(({ id }) => id === added?.id)
+  const draftProblem = draft && triedToSave ? findDraftProblem(match, draft) : null
+  const editedId = draft?.original?.id
+
+  // The list is below the form, so on a small screen the opened form could stay out of view.
+  useEffect(() => {
+    if (editedId) sectionRef.current?.scrollIntoView({ block: 'nearest' })
+  }, [editedId])
+
+  const chooseType = (type: MatchEvent['type']) => {
+    if (draft) {
+      onDraft({ ...draft, type })
+      return
+    }
+    const time = player?.getTime() ?? null
+    if (!player || time === null) return
+    const started = startDraft(match, type, time)
+    setMessage('')
+    if ('error' in started) {
+      setStartProblem(started.error)
+      return
+    }
+    onOpen(started.value)
+  }
+
+  const close = () => {
+    setStartProblem(null)
+    setTriedToSave(false)
+    setMessage('')
+    onClose()
+  }
+
+  const save = () => {
+    if (!draft) return
+    const created = createEvent(match, draft, crypto.randomUUID())
+    if ('error' in created) {
+      setTriedToSave(true)
+      return
+    }
+    const event = created.value
+    const linkedIds = getLinkedIds(match, draft)
+    onChange((current) => ({ ...current, events: putEvent(current.events, event, linkedIds) }))
+    close()
+    setMessage(`${draft.original ? 'Poprawiono' : 'Dodano'}: ${describeEvent(match, event)}.`)
+    if (!draft.original) setAdded(rememberAdded(match.events, event))
+  }
+
+  const undo = () => {
+    setStartProblem(null)
+    if (!added || !lastAdded) {
+      setMessage('Nie ma czego cofnąć. Wcześniejszą akcję możesz usunąć z listy.')
+      return
+    }
+    onChange((current) => ({ ...current, events: undoAdded(current.events, added) }))
+    setAdded(null)
+    setMessage(`Cofnięto dodanie: ${describeEvent(match, lastAdded)}.`)
+  }
+
+  const typeActions = Object.entries(EVENT_KEYS).map(
+    ([key, type]) => [key, () => chooseType(type)] as const,
+  )
+  useKeyShortcuts(
+    // Z waits until the open form is closed, so it is always clear which event it removes.
+    { ...Object.fromEntries(typeActions), ...(draft ? { escape: close } : { z: undo }) },
+    true,
+  )
+
+  return (
+    <section
+      ref={sectionRef}
+      className="match-form event-form"
+      aria-label="Zapis akcji"
+      onClick={releaseFocusAfterMouseClick}
+    >
+      <div className="toggles" role="group" aria-label="Typ akcji">
+        {Object.entries(EVENT_KEYS).map(([key, type]) => (
+          <button
+            key={type}
+            type="button"
+            disabled={!player && !draft}
+            aria-pressed={draft?.type === type}
+            onClick={() => chooseType(type)}
+          >
+            {EVENT_LABELS[type]} ({key.toUpperCase()})
+          </button>
+        ))}
+      </div>
+      <p className="save-status" role="status">
+        {draft
+          ? `${draft.original ? 'Poprawiasz: ' : ''}${EVENT_LABELS[draft.type]}, ${formatTime(draft.seconds)} (${describeMatchTime(match, draft.seconds)}). ${
+              draft.position ? 'Miejsce zaznaczone.' : 'Kliknij miejsce na boisku.'
+            }`
+          : message}
+      </p>
+      {startProblem && !draft && (
+        <p className="error" role="alert">
+          {startProblem} Akcji nie dodano.
+        </p>
+      )}
+
+      {draft ? (
+        <>
+          <DraftFields match={match} draft={draft} onDraft={onDraft} />
+          <Hints match={match} draft={draft} onDraft={onDraft} />
+          {draft.original && <EditFields draft={draft} player={player} onDraft={onDraft} />}
+          {draftProblem && (
+            <p className="error" role="alert">
+              {draftProblem} {draft.original ? 'Zmian' : 'Akcji'} jeszcze nie zapisano.
+            </p>
+          )}
+          <div className="toggles">
+            <button type="button" onClick={save}>
+              Zapisz
+            </button>
+            <button type="button" onClick={close}>
+              Anuluj (Esc)
+            </button>
+          </div>
+        </>
+      ) : (
+        <>
+          <div>
+            <button type="button" disabled={!lastAdded} onClick={undo}>
+              Cofnij dodanie (Z)
+            </button>
+          </div>
+          <p className="hint">
+            Wybierz typ w chwili akcji: film się zatrzyma, a czas zapisze się sam.
+          </p>
+        </>
+      )}
+    </section>
+  )
+}
+
+type EditFieldsProps = {
+  draft: EventDraft
+  player: PlayerCommands | null
+  onDraft: (draft: EventDraft) => void
+}
+
+/** Fields that only a saved event needs; a new one takes its time from the video. */
+function EditFields({ draft, player, onDraft }: EditFieldsProps) {
+  const noteId = useId()
+  const time = parseOptionalTime(draft.timeText)
+
+  return (
+    <>
+      <div className="link-row">
+        <TextField
+          label="Czas na nagraniu"
+          placeholder="16:41"
+          text={draft.timeText}
+          error={'error' in time ? time.error : time.value === null ? 'Wpisz czas akcji.' : null}
+          onText={(text) => onDraft(setDraftTime(draft, text))}
+        />
+        <button
+          type="button"
+          disabled={!player}
+          onClick={() => {
+            const seconds = player?.getTime() ?? null
+            if (seconds !== null) onDraft(setDraftTime(draft, formatTime(seconds)))
+          }}
+        >
+          Ustaw czas z filmu
+        </button>
+      </div>
+      <div className="field">
+        <label htmlFor={noteId}>Notatka</label>
+        <textarea
+          id={noteId}
+          rows={2}
+          value={draft.note}
+          onChange={(event) => onDraft({ ...draft, note: event.target.value })}
+        />
+      </div>
+    </>
+  )
+}
+
+type DraftFieldsProps = {
+  match: Match
+  draft: EventDraft
+  onDraft: (draft: EventDraft) => void
+}
+
+function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
+  const change = (changes: Partial<EventDraft>) => onDraft({ ...draft, ...changes })
+  const teamLabels = {
+    home: match.teams.home.name || TEAM_LABELS.home,
+    away: match.teams.away.name || TEAM_LABELS.away,
+  }
+
+  return (
+    <>
+      <Choices
+        label={TEAM_QUESTIONS[draft.type]}
+        options={toOptions(teamLabels)}
+        chosen={draft.team}
+        onChoose={(team) => onDraft(setDraftTeam(draft, team))}
+      />
+      {draft.type === 'set-piece' ? (
+        <Choices
+          label="Rodzaj"
+          options={toOptions(SET_PIECE_KIND_LABELS)}
+          chosen={draft.setPieceKind}
+          onChoose={(setPieceKind) => change({ setPieceKind })}
+        />
+      ) : (
+        <Choices
+          // Numbers depend on the team, but "unknown" can be chosen before it.
+          label={draft.team ? 'Zawodnik' : 'Zawodnik (numery po wybraniu drużyny)'}
+          options={[
+            ...getPlayerNumbers(match, draft).map((number): [number, string] => [
+              number,
+              String(number),
+            ]),
+            ['unknown', 'Nieznany'],
+          ]}
+          chosen={draft.player}
+          onChoose={(player) => change({ player })}
+        />
+      )}
+      {draft.type === 'shot' && (
+        <Choices
+          label="Wynik"
+          options={toOptions(SHOT_RESULT_LABELS)}
+          chosen={draft.shotResult}
+          onChoose={(shotResult) => change({ shotResult })}
+        />
+      )}
+      {draft.type === 'set-piece' && (
+        <Choices
+          label="Wynik"
+          options={toOptions(SET_PIECE_RESULT_LABELS)}
+          chosen={draft.setPieceResult}
+          onChoose={(setPieceResult) =>
+            // Another result means that no shot came from this set piece.
+            change({ setPieceResult, ...(setPieceResult !== 'shot' && { linkedIds: [] }) })
+          }
+        />
+      )}
+      {draft.type === 'dangerous-loss' && (
+        <Choices
+          label="Wynik"
+          options={toOptions(LOSS_RESULT_LABELS)}
+          chosen={draft.lossResult}
+          onChoose={(lossResult) => change({ lossResult })}
+        />
+      )}
+    </>
+  )
+}
+
+/** Questions and warnings that depend on other saved events. They never block saving. */
+function Hints({ match, draft, onDraft }: DraftFieldsProps) {
+  const linkedIds = getLinkedIds(match, draft)
+  // A saved event has already been checked, so the warning would only repeat itself.
+  const similar = draft.original ? [] : findSimilarEvents(match, draft)
+
+  return (
+    <>
+      {getLinkOptions(match, draft).map((event) => (
+        <Choices
+          key={event.id}
+          label={
+            event.type === 'set-piece'
+              ? `Czy ten strzał padł po stałym fragmencie: ${describeEvent(match, event)}? „Tak” ustawi wynik tamtej akcji na „Strzał”.`
+              : `Czy po tym stałym fragmencie padł strzał: ${describeEvent(match, event)}? „Tak” ustawi wynik tej akcji na „Strzał”.`
+          }
+          options={[
+            ['yes', 'Tak'],
+            ['no', 'Nie'],
+          ]}
+          chosen={linkedIds.includes(event.id) ? 'yes' : 'no'}
+          onChoose={(answer) => onDraft(setDraftLink(draft, event.id, answer === 'yes'))}
+        />
+      ))}
+      {similar.length > 0 && (
+        <p className="warning" role="note">
+          Podobna akcja jest już zapisana: {similar.map((event) => describeEvent(match, event)).join('; ')}.
+          Jeśli to powtórka w transmisji, anuluj wpis.
+        </p>
+      )}
+    </>
+  )
+}
+
+type ChoicesProps<Value> = {
+  label: string
+  options: [value: Value, label: string][]
+  chosen: Value | null
+  onChoose: (value: Value) => void
+}
+
+function Choices<Value extends string | number>({
+  label,
+  options,
+  chosen,
+  onChoose,
+}: ChoicesProps<Value>) {
+  return (
+    <div>
+      <div>{label}</div>
+      <div className="toggles" role="group" aria-label={label}>
+        {options.map(([value, text]) => (
+          <button
+            key={value}
+            type="button"
+            aria-pressed={chosen === value}
+            onClick={() => onChoose(value)}
+          >
+            {text}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
+}
+
+function toOptions<Value extends string>(labels: Record<Value, string>): [Value, string][] {
+  return Object.entries(labels) as [Value, string][]
+}

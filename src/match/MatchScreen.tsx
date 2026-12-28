@@ -2,13 +2,19 @@ import { useState, type SubmitEvent } from 'react'
 import { releaseFocus } from '../player/releaseFocus'
 import type { PlayerCommands } from '../player/useYouTubePlayer'
 import { VideoPlayer } from '../player/VideoPlayer'
-import { formatYouTubeLink } from '../player/youtubeLink'
+import { formatYouTubeLink, type VideoLink } from '../player/youtubeLink'
 import { BreaksForm } from './BreaksForm'
 import { Field } from './Field'
 import { HalvesForm } from './HalvesForm'
+import { EventForm } from './EventForm'
+import { EventList } from './EventList'
+import type { Match, MatchEvent } from './match'
+import { editEvent, getScreenPosition, removeEvent, type EventDraft } from './matchEvents'
 import { parseVideo } from './matchFields'
 import { MatchForm } from './MatchForm'
 import { describeMatchTime, formatMatchTitle } from './matchLabels'
+import { getShownHalf } from './matchMinute'
+import { Pitch } from './Pitch'
 import { useSavedMatch, type SaveStatus, type UnsavedMatchRef } from './useSavedMatch'
 
 type MatchScreenProps = {
@@ -55,12 +61,17 @@ export function MatchScreen({ id, unsavedRef }: MatchScreenProps) {
             />
             <button disabled={!match.video}>Otwórz ponownie</button>
           </form>
-          {match.video && (
-            <VideoPlayer
-              key={`${match.video.videoId}-${match.video.startSeconds}-${attempt}`}
-              link={match.video}
-              describeTime={(seconds) => describeMatchTime(match, seconds)}
-              onCommands={setPlayer}
+          {/* Saved events stay available even when the link has been removed. */}
+          {(match.video || match.events.length > 0) && (
+            <Workspace
+              // An unfinished event belongs to one recording, but survives opening it again.
+              key={match.video?.videoId}
+              match={match}
+              video={match.video}
+              attempt={attempt}
+              player={player}
+              onPlayer={setPlayer}
+              onChange={change}
             />
           )}
 
@@ -72,6 +83,87 @@ export function MatchScreen({ id, unsavedRef }: MatchScreenProps) {
           <MatchForm match={match} onChange={change} />
         </>
       )}
+    </>
+  )
+}
+
+type WorkspaceProps = {
+  match: Match
+  video: VideoLink | null
+  attempt: number
+  player: PlayerCommands | null
+  onPlayer: (player: PlayerCommands | null) => void
+  onChange: (update: (match: Match) => Match) => void
+}
+
+/** The video, the pitch, the event being added or corrected, and the saved events. */
+function Workspace({ match, video, attempt, player, onPlayer, onChange }: WorkspaceProps) {
+  const [second, setSecond] = useState(0)
+  const [draft, setDraft] = useState<EventDraft | null>(null)
+  const [wasPlaying, setWasPlaying] = useState(false)
+  /** The event from the list whose place is shown on the pitch. */
+  const [shownId, setShownId] = useState<string | null>(null)
+  const shown = match.events.find(({ id }) => id === shownId)
+
+  const openDraft = (opened: EventDraft) => {
+    setWasPlaying(player?.isPlaying() ?? false)
+    player?.pause()
+    setShownId(opened.original?.id ?? null)
+    setDraft(opened)
+  }
+
+  const closeDraft = () => {
+    setDraft(null)
+    if (wasPlaying) player?.play()
+  }
+
+  const show = (event: MatchEvent) => {
+    setShownId(event.id)
+    player?.seekTo(event.seconds)
+  }
+
+  return (
+    <>
+      <div className="workspace">
+        {video && (
+          <VideoPlayer
+            key={`${video.startSeconds}-${attempt}`}
+            link={video}
+            describeTime={(seconds) => describeMatchTime(match, seconds)}
+            onSecond={setSecond}
+            onCommands={onPlayer}
+          />
+        )}
+        <div>
+          <Pitch
+            match={match}
+            // The pitch stays in the half of the event, even if the coach moves the video.
+            half={getShownHalf(match.halves, (draft ?? shown)?.seconds ?? second)}
+            position={draft ? draft.position : shown ? getScreenPosition(match, shown) : null}
+            onPick={draft && ((position) => setDraft({ ...draft, position }))}
+          />
+          <EventForm
+            match={match}
+            player={player}
+            draft={draft}
+            onOpen={openDraft}
+            onDraft={setDraft}
+            onClose={closeDraft}
+            onChange={onChange}
+          />
+        </div>
+      </div>
+      <EventList
+        match={match}
+        shownId={shownId}
+        // Opening another event would lose what the coach is just writing.
+        disabled={draft !== null}
+        onShow={show}
+        onEdit={(event) => openDraft(editEvent(match, event))}
+        onDelete={(id) =>
+          onChange((current) => ({ ...current, events: removeEvent(current.events, id) }))
+        }
+      />
     </>
   )
 }

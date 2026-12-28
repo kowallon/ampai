@@ -10,6 +10,9 @@ export type PlayerStatus = 'loading' | 'ready' | PlayerErrorKind
 export type PlayerCommands = {
   /** The current second of the recording, or null when there is no player. */
   getTime: () => number | null
+  isPlaying: () => boolean
+  play: () => void
+  pause: () => void
   togglePlay: () => void
   seekBy: (seconds: number) => void
   seekTo: (seconds: number) => void
@@ -126,22 +129,26 @@ export function useYouTubePlayer(
       player.seekTo(target, true)
     }
 
+    const isPlaying = () => {
+      const state = playerRef.current?.getPlayerState()
+      // 1 = playing, 3 = buffering
+      return state === 1 || state === 3
+    }
+    const play = () => playerRef.current?.playVideo()
+    const pause = () => playerRef.current?.pauseVideo()
+
     return {
       getTime,
+      isPlaying,
+      play,
+      pause,
       seekTo,
       seekBy: (seconds) => {
         // Quick repeated presses add up, because getTime already includes the previous seek.
         const time = getTime()
         if (time !== null) seekTo(time + seconds)
       },
-      togglePlay: () => {
-        const player = playerRef.current
-        if (!player) return
-        const state = player.getPlayerState()
-        // 1 = playing, 3 = buffering
-        if (state === 1 || state === 3) player.pauseVideo()
-        else player.playVideo()
-      },
+      togglePlay: () => (isPlaying() ? pause() : play()),
       setRate: (nextRate) => playerRef.current?.setPlaybackRate(nextRate),
     }
   }, [getTime])

@@ -1,12 +1,13 @@
 import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
 import type { Match } from './match'
+import { upgradeMatch, type SavedMatch } from './matchUpgrade'
 
 const DATABASE_NAME = 'ampai'
 /** Increase only when adding stores; the shape of a match has its own formatVersion. */
 const DATABASE_VERSION = 1
 
 interface AmpAiSchema extends DBSchema {
-  matches: { key: string; value: Match }
+  matches: { key: string; value: SavedMatch }
 }
 
 /** Adds the match or replaces the saved one with the same id. Rejects when it cannot be saved. */
@@ -14,14 +15,15 @@ export async function saveMatch(match: Match): Promise<void> {
   await withDatabase((database) => database.put('matches', match))
 }
 
-export function loadMatch(id: string): Promise<Match | undefined> {
-  return withDatabase((database) => database.get('matches', id))
+export async function loadMatch(id: string): Promise<Match | undefined> {
+  const saved = await withDatabase((database) => database.get('matches', id))
+  return saved && upgradeMatch(saved)
 }
 
 /** Newest matches first. */
 export async function listMatches(): Promise<Match[]> {
-  const matches = await withDatabase((database) => database.getAll('matches'))
-  return matches.sort((a, b) => b.date.localeCompare(a.date))
+  const saved = await withDatabase((database) => database.getAll('matches'))
+  return saved.map(upgradeMatch).sort((a, b) => b.date.localeCompare(a.date))
 }
 
 export function deleteMatch(id: string): Promise<void> {

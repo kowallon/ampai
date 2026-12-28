@@ -1,7 +1,40 @@
-import type { Match, TeamSide } from './match'
+import type { DangerousLoss, Match, MatchEvent, SetPiece, Shot, TeamSide } from './match'
+import { formatTime } from '../player/time'
 import { formatMatchMinute, getMatchMinute } from './matchMinute'
 
 export const TEAM_LABELS: Record<TeamSide, string> = { home: 'Gospodarze', away: 'Goście' }
+
+export const EVENT_LABELS: Record<MatchEvent['type'], string> = {
+  shot: 'Strzał',
+  'set-piece': 'Stały fragment',
+  'dangerous-loss': 'Groźna strata',
+}
+
+export const SHOT_RESULT_LABELS: Record<Shot['result'], string> = {
+  goal: 'Gol',
+  saved: 'Obroniony',
+  missed: 'Niecelny',
+  blocked: 'Zablokowany',
+}
+
+export const SET_PIECE_KIND_LABELS: Record<SetPiece['kind'], string> = {
+  'free-kick': 'Wolny',
+  corner: 'Rożny',
+  'kick-in': 'Wkop',
+  penalty: 'Karny',
+}
+
+export const SET_PIECE_RESULT_LABELS: Record<SetPiece['result'], string> = {
+  shot: 'Strzał',
+  kept: 'Utrzymana piłka',
+  lost: 'Strata',
+}
+
+export const LOSS_RESULT_LABELS: Record<DangerousLoss['result'], string> = {
+  nothing: 'Bez skutku',
+  shot: 'Strzał rywala',
+  goal: 'Gol rywala',
+}
 
 /** "Czerwoni – Niebiescy 2:0"; the score appears when both numbers are known. */
 export function formatMatchTitle({ teams, score }: Pick<Match, 'teams' | 'score'>): string {
@@ -16,6 +49,35 @@ export function describeMatchTime(
 ): string {
   const minute = getMatchMinute(match, seconds)
   return minute ? `${minute.half}. połowa, minuta ${formatMatchMinute(minute)}` : 'poza grą'
+}
+
+/** "10:00 · Strzał · Czerwoni · nr 7 · Gol", with the time of the recording. */
+export function describeEvent(match: Pick<Match, 'teams'>, event: MatchEvent): string {
+  return [
+    formatTime(event.seconds),
+    EVENT_LABELS[event.type],
+    match.teams[event.team].name || TEAM_LABELS[event.team],
+    ...describeDetails(event),
+  ].join(' · ')
+}
+
+function describeDetails(event: MatchEvent): string[] {
+  switch (event.type) {
+    case 'shot':
+      return [
+        describePlayer(event.playerNumber),
+        SHOT_RESULT_LABELS[event.result],
+        ...(event.setPieceId === null ? [] : ['po stałym fragmencie']),
+      ]
+    case 'set-piece':
+      return [SET_PIECE_KIND_LABELS[event.kind], SET_PIECE_RESULT_LABELS[event.result]]
+    case 'dangerous-loss':
+      return [describePlayer(event.playerNumber), LOSS_RESULT_LABELS[event.result]]
+  }
+}
+
+function describePlayer(number: number | null): string {
+  return number === null ? 'nieznany zawodnik' : `nr ${number}`
 }
 
 /** "2026-12-28" as "28.12.2026" */

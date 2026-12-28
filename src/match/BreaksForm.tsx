@@ -1,7 +1,6 @@
-import { useEffect, useEffectEvent, useState } from 'react'
+import { useState } from 'react'
 import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
 import { formatTime } from '../player/time'
-import { isShortcutAllowed } from '../player/usePlayerShortcuts'
 import type { PlayerCommands } from '../player/useYouTubePlayer'
 import { findRunningBreak, isSameReason, readBreakTimes, sortBreaks, toggleBreak } from './gameBreaks'
 import { formatTimes, hasSameTimes, type TimeTexts } from './halfTimes'
@@ -9,6 +8,7 @@ import type { BreakReason, GameBreak, Match } from './match'
 import { describeMatchTime, TEAM_LABELS } from './matchLabels'
 import { findTimeProblem } from './matchRules'
 import { TimeFields } from './TimeFields'
+import { useKeyShortcuts } from './useKeyShortcuts'
 
 type BreaksFormProps = {
   match: Match
@@ -56,7 +56,7 @@ export function BreaksForm({ match, player, onChange }: BreaksFormProps) {
     update(result.value, running ? withoutDraft(drafts, running.id) : drafts)
   }
 
-  useBreakShortcut(toggle, player !== null)
+  useKeyShortcuts({ p: toggle }, player !== null)
 
   const setReason = (id: string, reason: BreakReason) =>
     onChange((current) => ({
@@ -86,9 +86,7 @@ export function BreaksForm({ match, player, onChange }: BreaksFormProps) {
           {toggleProblem} Przerwy nie zapisano.
         </p>
       )}
-      <p className="hint">
-        Klawisz P: początek i koniec przerwy w grze. Po kliknięciu w film użyj przycisku.
-      </p>
+      <p className="hint">Klawisz P: początek i koniec przerwy w grze.</p>
 
       {draftProblem && (
         <p className="error" role="alert">
@@ -178,23 +176,6 @@ function BreakFields({
       </button>
     </fieldset>
   )
-}
-
-function useBreakShortcut(onPress: () => void, enabled: boolean) {
-  // Always calls the newest function, without adding the listener again after every change.
-  const press = useEffectEvent(onPress)
-
-  useEffect(() => {
-    if (!enabled) return
-    const handleKeyDown = (event: KeyboardEvent) => {
-      // With Caps Lock on, the browser reports "P".
-      if (event.key.toLowerCase() !== 'p' || !isShortcutAllowed(event)) return
-      event.preventDefault()
-      if (!event.repeat) press()
-    }
-    window.addEventListener('keydown', handleKeyDown)
-    return () => window.removeEventListener('keydown', handleKeyDown)
-  }, [enabled])
 }
 
 function withoutDraft(drafts: Drafts, id: string): Drafts {

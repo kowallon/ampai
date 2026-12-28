@@ -1,7 +1,7 @@
 import { expect, test } from 'vitest'
 import { parseTime } from '../player/time'
 import { createMatch, type Match } from './match'
-import { formatMatchMinute, getMatchMinute } from './matchMinute'
+import { formatMatchMinute, getMatchMinute, getShownHalf } from './matchMinute'
 
 type HalfTimes = [start: string | null, end: string | null]
 
@@ -103,4 +103,23 @@ test('dodanie, poprawienie i usunięcie przerwy nie zmienia minuty', () => {
 
   match.breaks = []
   expect(minuteAt(match, '20:00')).toBe('11')
+})
+
+test('boisko pokazuje drugą połowę od końca pierwszej', () => {
+  const { halves } = matchWith(20, ['4:35', '24:50'], ['34:23', '54:40'])
+
+  expect(getShownHalf(halves, 0)).toBe(1)
+  expect(getShownHalf(halves, at('24:50'))).toBe(1)
+  expect(getShownHalf(halves, at('24:51'))).toBe(2)
+  expect(getShownHalf(halves, at('34:23'))).toBe(2)
+  expect(getShownHalf(halves, at('60:00'))).toBe(2)
+})
+
+test('boisko zmienia połowę także wtedy, gdy zaznaczono tylko część czasów', () => {
+  const unmarked = matchWith(20, [null, null], [null, null])
+  expect(getShownHalf(unmarked.halves, at('50:00'))).toBe(1)
+
+  const withoutFirstEnd = matchWith(20, ['4:35', null], ['34:23', null])
+  expect(getShownHalf(withoutFirstEnd.halves, at('34:22'))).toBe(1)
+  expect(getShownHalf(withoutFirstEnd.halves, at('34:23'))).toBe(2)
 })

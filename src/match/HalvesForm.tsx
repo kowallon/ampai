@@ -9,6 +9,7 @@ import {
   type TimeTexts,
 } from './halfTimes'
 import type { Half, Match } from './match'
+import { changeHalves } from './matchEvents'
 import { TEAM_LABELS } from './matchLabels'
 import { findTimeProblem } from './matchRules'
 import { TimeFields } from './TimeFields'
@@ -41,7 +42,7 @@ export function HalvesForm({ match, player, onChange }: HalvesFormProps) {
     setProblem(nextProblem)
     if (nextProblem) return
     if (hasSameTimes(halves[0], first) && hasSameTimes(halves[1], second)) return
-    onChange((current) => ({ ...current, halves }))
+    onChange((current) => changeHalves(current, halves))
   }
 
   const renderHalf = (half: 1 | 2) => (
@@ -53,10 +54,9 @@ export function HalvesForm({ match, player, onChange }: HalvesFormProps) {
       player={player}
       onTexts={(changes) => changeTexts(half, changes)}
       onDirection={(direction) =>
-        onChange((current) => ({
-          ...current,
-          halves: setDirection(current.halves, half, direction),
-        }))
+        onChange((current) =>
+          changeHalves(current, setDirection(current.halves, half, direction)),
+        )
       }
     />
   )

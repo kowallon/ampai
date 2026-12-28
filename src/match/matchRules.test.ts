@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
-import { createMatch, type GameBreak, type Match } from './match'
-import { findTimeProblem } from './matchRules'
+import { createMatch, type GameBreak, type Match, type MatchEvent } from './match'
+import { findNewEventProblem, findTimeProblem } from './matchRules'
 
 type Times = [start: number | null, end: number | null]
 
@@ -99,4 +99,63 @@ test('sprawdzanie nie zmienia kolejności przerw w meczu', () => {
   findTimeProblem(match)
 
   expect(match.breaks.map((gameBreak) => gameBreak.startSeconds)).toEqual([300, 200])
+})
+
+test.each<[string, number, string | null]>([
+  ['przed 1. połową', 99, 'nie trwa żadna połowa'],
+  ['pierwsza sekunda połowy', 100, null],
+  ['ostatnia sekunda połowy', 1300, null],
+  ['między połowami', 1301, 'nie trwa żadna połowa'],
+  ['pierwsza sekunda przerwy', 200, null],
+  ['w trakcie przerwy', 201, 'przerwa od 3:20 do 4:20'],
+  ['tuż przed końcem przerwy', 259, 'przerwa od 3:20 do 4:20'],
+  ['ostatnia sekunda przerwy', 260, null],
+])('czas nowej akcji: %s', (_name, seconds, message) => {
+  const problem = findNewEventProblem(matchWith({ breaks: [[200, 260]] }), seconds)
+
+  if (message === null) expect(problem).toBeNull()
+  else expect(problem).toContain(message)
+})
+
+test('trwająca przerwa odrzuca nowe akcje do następnej przerwy albo końca połowy', () => {
+  const match = matchWith({ breaks: [[500, 560], [200, null]] })
+
+  expect(findNewEventProblem(match, 200)).toBeNull()
+  expect(findNewEventProblem(match, 499)).toContain('Trwa przerwa od 3:20')
+  expect(findNewEventProblem(match, 500)).toBeNull()
+  expect(findNewEventProblem(match, 600)).toBeNull()
+  expect(findNewEventProblem(matchWith({ breaks: [[200, null]] }), 1300)).toContain('Trwa przerwa')
+  expect(findNewEventProblem(matchWith({ breaks: [[200, null]] }), 2100)).toBeNull()
+})
+
+function withEventAt(match: Match, seconds: number): Match {
+  const event: MatchEvent = {
+    id: 'strata',
+    type: 'dangerous-loss',
+    seconds,
+    team: 'home',
+    playerNumber: null,
+    position: { x: 50, y: 50 },
+    result: 'nothing',
+    note: '',
+    source: 'human',
+    approved: true,
+  }
+  return { ...match, events: [event] }
+}
+
+test('zmiana połowy nie może zostawić zapisanej akcji poza grą', () => {
+  expect(findTimeProblem(withEventAt(matchWith({ first: [100, 1200] }), 1200))).toBeNull()
+  expect(findTimeProblem(withEventAt(matchWith({ first: [100, 1199] }), 1200))).toContain(
+    'akcja z 20:00 znalazłaby się poza połową',
+  )
+})
+
+test('pominiętą przerwę można zacząć przed zapisaną akcją, a jej koniec ją sprawdza', () => {
+  const problemFor = (end: number | null) =>
+    findTimeProblem(withEventAt(matchWith({ breaks: [[200, end]] }), 300))
+
+  expect(problemFor(null)).toBeNull()
+  expect(problemFor(300)).toBeNull()
+  expect(problemFor(301)).toContain('akcja z 5:00 znalazłaby się w trakcie przerwy od 3:20')
 })

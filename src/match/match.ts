@@ -1,7 +1,7 @@
 import type { VideoLink } from '../player/youtubeLink'
 
-/** Increase when the shape of Match changes, and convert older matches when reading them. */
-export const MATCH_FORMAT_VERSION = 1
+/** Increase when the shape of Match changes, and convert older matches in matchUpgrade.ts. */
+export const MATCH_FORMAT_VERSION = 2
 
 export type TeamSide = 'home' | 'away'
 
@@ -36,6 +36,48 @@ export type GameBreak = {
   reason: BreakReason | null
 }
 
+/**
+ * A place in percent of the pitch: x along its length, y across its width, from the top left corner.
+ * In events the team with the ball always attacks to the right, so its goal to score is at x = 100.
+ */
+export type PitchPosition = { x: number; y: number }
+
+type EventBase = {
+  id: string
+  /** Second of the recording. The match minute is always calculated from it. */
+  seconds: number
+  /** The team that shoots, takes the set piece or loses the ball. */
+  team: TeamSide
+  position: PitchPosition
+  note: string
+  source: 'human' | 'ai'
+  approved: boolean
+}
+
+export type Shot = EventBase & {
+  type: 'shot'
+  /** Null means "unknown", because the number is not always visible. */
+  playerNumber: number | null
+  result: 'goal' | 'saved' | 'missed' | 'blocked'
+  /** The set piece that led to this shot. */
+  setPieceId: string | null
+}
+
+export type SetPiece = EventBase & {
+  type: 'set-piece'
+  kind: 'free-kick' | 'corner' | 'kick-in' | 'penalty'
+  result: 'shot' | 'kept' | 'lost'
+}
+
+export type DangerousLoss = EventBase & {
+  type: 'dangerous-loss'
+  playerNumber: number | null
+  /** What the opponent did with the ball. */
+  result: 'nothing' | 'shot' | 'goal'
+}
+
+export type MatchEvent = Shot | SetPiece | DangerousLoss
+
 export type Match = {
   formatVersion: typeof MATCH_FORMAT_VERSION
   id: string
@@ -49,6 +91,7 @@ export type Match = {
   pitch: { lengthMeters: number; widthMeters: number }
   halves: [first: Half, second: Half]
   breaks: GameBreak[]
+  events: MatchEvent[]
   coachNotes: string
 }
 
@@ -72,6 +115,7 @@ export function createMatch(id: string, date: string): Match {
       { startSeconds: null, endSeconds: null, homeAttacks: 'left' },
     ],
     breaks: [],
+    events: [],
     coachNotes: '',
   }
 }

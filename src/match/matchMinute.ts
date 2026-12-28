@@ -42,3 +42,12 @@ function getElapsedSeconds({ startSeconds, endSeconds }: Half, seconds: number):
   if (endSeconds !== null && seconds > endSeconds) return null
   return seconds - startSeconds
 }
+
+/**
+ * The half whose directions of attack are shown on the pitch, also outside the game:
+ * before the match it is the first one, and from the end of the first half the second one.
+ */
+export function getShownHalf([first, second]: Match['halves'], seconds: number): 1 | 2 {
+  if (second.startSeconds !== null && seconds >= second.startSeconds) return 2
+  return first.endSeconds !== null && seconds > first.endSeconds ? 2 : 1
+}

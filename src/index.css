@@ -14,12 +14,18 @@ main {
   padding: 1.5rem;
 }
 
+/* The video and the pitch need more room than text. */
+main:has(.workspace) {
+  max-width: 90rem;
+}
+
 form {
   margin: 1rem 0;
 }
 
 button,
-input {
+input,
+textarea {
   box-sizing: border-box;
   min-height: 2.5rem;
   padding: 0.25rem 0.75rem;
@@ -42,7 +48,8 @@ input {
   min-width: 0;
 }
 
-.field input {
+.field input,
+.field textarea {
   display: block;
   width: 100%;
 }
@@ -66,6 +73,15 @@ input {
   justify-self: start;
 }
 
+.event-form {
+  margin-top: 1rem;
+  gap: 0.75rem;
+}
+
+.event-form p {
+  margin: 0;
+}
+
 .fields {
   display: flex;
   flex-wrap: wrap;
@@ -79,6 +95,46 @@ input {
 
 .save-status {
   min-height: 1.5rem;
+}
+
+.event-list {
+  max-height: 24rem;
+  margin: 0;
+  padding: 0;
+  overflow-y: auto;
+  list-style: none;
+}
+
+.event-list li {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.event-list li {
+  padding: 0.25rem;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.event-list .event-show {
+  flex: 1 1 20rem;
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+.event-list [aria-current='true'] {
+  font-weight: 700;
+  outline: 2px solid;
+  outline-offset: -2px;
+}
+
+.event-note {
+  flex-basis: 100%;
+  margin: 0;
+  padding: 0 0.75rem;
+  overflow-wrap: anywhere;
+  white-space: pre-line;
 }
 
 .match-list {
@@ -118,6 +174,66 @@ input {
   border: 0;
 }
 
+.workspace {
+  display: grid;
+  gap: 1.5rem;
+}
+
+.workspace > * {
+  min-width: 0;
+}
+
+@media (min-width: 60rem) {
+  .workspace {
+    grid-template-columns: 3fr 2fr;
+  }
+}
+
+.pitch {
+  display: block;
+  width: 100%;
+  max-height: 70vh;
+  /* The goals are outside the grass, where white would disappear on a light page. */
+  background: #1b5e20;
+}
+
+.pitch-active {
+  cursor: crosshair;
+}
+
+.pitch-grass {
+  fill: #2e7d32;
+}
+
+.pitch-lines {
+  fill: none;
+  stroke: #fff;
+  stroke-width: 0.25;
+}
+
+.pitch-spot {
+  fill: #fff;
+  stroke: none;
+}
+
+.pitch-marker {
+  fill: #ffeb3b;
+  stroke: #000;
+  stroke-width: 0.3;
+}
+
+.pitch-directions {
+  display: grid;
+  grid-template-columns: 1fr auto 1fr;
+  gap: 1rem;
+  margin-bottom: 0.5rem;
+  overflow-wrap: anywhere;
+}
+
+.pitch-directions :last-child {
+  text-align: right;
+}
+
 .controls {
   display: flex;
   flex-wrap: wrap;
@@ -154,6 +270,11 @@ input {
 
 .error {
   color: light-dark(#b00020, #ff8a94);
+}
+
+.warning {
+  padding: 0.5rem 0.75rem;
+  border-left: 4px solid light-dark(#b26a00, #ffb74d);
 }
 
 .hint {

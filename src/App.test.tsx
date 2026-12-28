@@ -105,6 +105,44 @@ test('szybkie przewinięcia sumują się, choć odtwarzacz podaje jeszcze stary 
   expect(player.seeks).toEqual([1006, 1011])
 })
 
+test('po dalekim przewinięciu liczy się nowy czas, choć odtwarzacz długo podaje stary', async () => {
+  const player = await openReadyPlayer()
+  player.delaySeek = true
+  goTo('5:00')
+  act(() => vi.advanceTimersByTime(3000))
+  expect(screen.getByText('5:00 / 1:40:00')).toBeInTheDocument()
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+  expect(player.seeks).toEqual([300, 305])
+
+  // The player gets there and plays on, even past the place where the seek began.
+  player.currentTime = 305
+  act(() => vi.advanceTimersByTime(300))
+  player.currentTime = 1002
+  act(() => vi.advanceTimersByTime(300))
+  expect(screen.getByText('16:42 / 1:40:00')).toBeInTheDocument()
+})
+
+test('przewinięcie, które się nie udało, nie zatrzymuje czasu na stałe', async () => {
+  const player = await openReadyPlayer()
+  player.delaySeek = true
+  goTo('5:00')
+  act(() => vi.advanceTimersByTime(11_000))
+
+  expect(screen.getByText('16:41 / 1:40:00')).toBeInTheDocument()
+})
+
+test('przewinięcie w przód i zaraz z powrotem nie zatrzymuje czasu', async () => {
+  const player = await openReadyPlayer()
+  player.delaySeek = true
+  fireEvent.keyDown(document.body, { key: 'ArrowRight' })
+  fireEvent.keyDown(document.body, { key: 'ArrowLeft' })
+  act(() => vi.advanceTimersByTime(300))
+  player.currentTime = 1003
+  act(() => vi.advanceTimersByTime(300))
+
+  expect(screen.getByText('16:43 / 1:40:00')).toBeInTheDocument()
+})
+
 test('przewijanie nie wychodzi poza nagranie', async () => {
   const player = await openReadyPlayer()
 

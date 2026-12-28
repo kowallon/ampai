@@ -1,4 +1,4 @@
-import { useEffect, useMemo, useRef, useState, type RefObject } from 'react'
+import { useCallback, useEffect, useMemo, useRef, useState, type RefObject } from 'react'
 import { loadYouTubeApi } from './youtubeApi'
 import type { VideoLink } from './youtubeLink'
 
@@ -18,20 +18,34 @@ export type PlayerCommands = {
 
 const READY_TIMEOUT_MS = 15_000
 const TIME_REFRESH_MS = 250
-/** The player reports the old time for a moment after a seek. */
-const SEEK_SETTLE_MS = 1000
+/** After a seek the player reports the old time until the new part loads; 3 s was measured. */
+const SEEK_TIMEOUT_MS = 10_000
+
+/** A seek that the player has not carried out yet. */
+type PendingSeek = { from: number; target: number; at: number }
 
 export function useYouTubePlayer(
   containerRef: RefObject<HTMLDivElement | null>,
   { videoId, startSeconds }: VideoLink,
 ) {
   const playerRef = useRef<YT.Player | null>(null)
-  const lastSeekRef = useRef({ target: 0, at: Number.NEGATIVE_INFINITY })
+  const pendingSeekRef = useRef<PendingSeek | null>(null)
   const [status, setStatus] = useState<PlayerStatus>('loading')
   const [isPlaying, setIsPlaying] = useState(false)
   const [rate, setRate] = useState(1)
   const [time, setTime] = useState(startSeconds)
   const [duration, setDuration] = useState(0)
+
+  /** The shown time and the saved times both come from here, so they always agree. */
+  const getTime = useCallback(() => {
+    const player = playerRef.current
+    if (!player) return null
+    const reported = player.getCurrentTime() || 0
+    const pending = pendingSeekRef.current
+    if (pending && !isSeekFinished(pending, reported)) return pending.target
+    pendingSeekRef.current = null
+    return reported
+  }, [])
 
   useEffect(() => {
     const container = containerRef.current
@@ -65,7 +79,7 @@ export function useYouTubePlayer(
               current === 'loading' || current === 'no-connection' ? 'ready' : current,
             )
             refreshTimer = setInterval(() => {
-              setTime(readyPlayer.getCurrentTime() || 0)
+              setTime(getTime() ?? 0)
               setDuration(readyPlayer.getDuration() || 0)
             }, TIME_REFRESH_MS)
           },
@@ -95,10 +109,11 @@ export function useYouTubePlayer(
       clearTimeout(readyTimer)
       clearInterval(refreshTimer)
       playerRef.current = null
+      pendingSeekRef.current = null
       player?.destroy()
       container.replaceChildren()
     }
-  }, [containerRef, videoId, startSeconds])
+  }, [containerRef, videoId, startSeconds, getTime])
 
   const commands = useMemo<PlayerCommands>(() => {
     const seekTo = (seconds: number) => {
@@ -106,17 +121,9 @@ export function useYouTubePlayer(
       if (!player) return
       const end = player.getDuration() || Number.POSITIVE_INFINITY
       const target = Math.min(Math.max(0, seconds), end)
-      lastSeekRef.current = { target, at: performance.now() }
+      const from = player.getCurrentTime() || 0
+      pendingSeekRef.current = { from, target, at: performance.now() }
       player.seekTo(target, true)
-    }
-
-    const getTime = () => {
-      const player = playerRef.current
-      if (!player) return null
-      const { target, at } = lastSeekRef.current
-      // Right after a seek the player still reports the old time.
-      const isSettling = performance.now() - at < SEEK_SETTLE_MS
-      return isSettling ? target : player.getCurrentTime() || 0
     }
 
     return {
@@ -137,9 +144,16 @@ export function useYouTubePlayer(
       },
       setRate: (nextRate) => playerRef.current?.setPlaybackRate(nextRate),
     }
-  }, [])
+  }, [getTime])
 
   return { status, isPlaying, rate, time, duration, commands }
+}
+
+/** The reported time jumps from the old place to the new one, so the closer place decides. */
+function isSeekFinished({ from, target, at }: PendingSeek, reported: number): boolean {
+  const distance = Math.abs(reported - target)
+  if (distance < 1 || distance < Math.abs(reported - from)) return true
+  return performance.now() - at > SEEK_TIMEOUT_MS
 }
 
 function toErrorKind(code: number): PlayerErrorKind {

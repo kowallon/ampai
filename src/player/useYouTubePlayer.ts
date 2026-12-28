@@ -8,6 +8,8 @@ export type PlayerStatus = 'loading' | 'ready' | PlayerErrorKind
 
 /** The only way the rest of the app talks to the video. */
 export type PlayerCommands = {
+  /** The current second of the recording, or null when there is no player. */
+  getTime: () => number | null
   togglePlay: () => void
   seekBy: (seconds: number) => void
   seekTo: (seconds: number) => void
@@ -108,15 +110,22 @@ export function useYouTubePlayer(
       player.seekTo(target, true)
     }
 
+    const getTime = () => {
+      const player = playerRef.current
+      if (!player) return null
+      const { target, at } = lastSeekRef.current
+      // Right after a seek the player still reports the old time.
+      const isSettling = performance.now() - at < SEEK_SETTLE_MS
+      return isSettling ? target : player.getCurrentTime() || 0
+    }
+
     return {
+      getTime,
       seekTo,
       seekBy: (seconds) => {
-        const player = playerRef.current
-        if (!player) return
-        const { target, at } = lastSeekRef.current
-        // Quick repeated presses must add up instead of starting from the stale time.
-        const isSettling = performance.now() - at < SEEK_SETTLE_MS
-        seekTo((isSettling ? target : player.getCurrentTime()) + seconds)
+        // Quick repeated presses add up, because getTime already includes the previous seek.
+        const time = getTime()
+        if (time !== null) seekTo(time + seconds)
       },
       togglePlay: () => {
         const player = playerRef.current

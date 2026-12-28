@@ -1,7 +1,8 @@
-import { useRef, useState, type MouseEvent, type SubmitEvent } from 'react'
+import { useEffect, useRef, useState, type SubmitEvent } from 'react'
+import { releaseFocus, releaseFocusAfterMouseClick } from './releaseFocus'
 import { formatTime, parseTime } from './time'
 import { SEEK_STEP_SECONDS, usePlayerShortcuts } from './usePlayerShortcuts'
-import { useYouTubePlayer, type PlayerErrorKind } from './useYouTubePlayer'
+import { useYouTubePlayer, type PlayerCommands, type PlayerErrorKind } from './useYouTubePlayer'
 import type { VideoLink } from './youtubeLink'
 
 const RATES = [0.25, 0.5, 1, 1.5, 2]
@@ -16,11 +17,25 @@ const ERROR_MESSAGES: Record<PlayerErrorKind, string> = {
   playback: 'YouTube nie może odtworzyć tego filmu. Otwórz nagranie ponownie albo użyj innego linku.',
 }
 
-export function VideoPlayer({ link }: { link: VideoLink }) {
+type VideoPlayerProps = {
+  link: VideoLink
+  /** Text shown next to the time, for a full second of the recording. */
+  describeTime: (seconds: number) => string
+  /** Lets other parts of the screen use the video; null when it is not ready. Must be stable. */
+  onCommands: (commands: PlayerCommands | null) => void
+}
+
+export function VideoPlayer({ link, describeTime, onCommands }: VideoPlayerProps) {
   const containerRef = useRef<HTMLDivElement>(null)
   const { status, isPlaying, rate, time, duration, commands } = useYouTubePlayer(containerRef, link)
   const isReady = status === 'ready'
   usePlayerShortcuts(commands, isReady)
+
+  useEffect(() => {
+    if (!isReady) return
+    onCommands(commands)
+    return () => onCommands(null)
+  }, [commands, isReady, onCommands])
 
   return (
     <section aria-label="Nagranie">
@@ -47,7 +62,8 @@ export function VideoPlayer({ link }: { link: VideoLink }) {
           {formatTime(time)}
           {duration > 0 && ` / ${formatTime(duration)}`}
         </span>
-        <div className="rates" role="group" aria-label="Tempo">
+        <span className="match-minute">{describeTime(Math.floor(time))}</span>
+        <div className="toggles" role="group" aria-label="Tempo">
           {RATES.map((value) => (
             <button
               key={value}
@@ -118,14 +134,4 @@ function GoToTime({ duration, disabled, onGoTo }: GoToTimeProps) {
       )}
     </form>
   )
-}
-
-/** After a mouse click Space should pause the video, not press the same button again. */
-function releaseFocusAfterMouseClick(event: MouseEvent) {
-  // detail is 0 when the button was pressed from the keyboard
-  if (event.detail > 0) releaseFocus()
-}
-
-function releaseFocus() {
-  if (document.activeElement instanceof HTMLElement) document.activeElement.blur()
 }

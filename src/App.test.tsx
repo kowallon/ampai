@@ -7,6 +7,7 @@ import { FakePlayer, installFakeYouTube, removeFakeYouTube } from './player/fake
 const LINK = 'https://www.youtube.com/watch?v=abc_DEF-123&t=1001s'
 
 beforeEach(() => {
+  history.replaceState(null, '', '/')
   vi.useFakeTimers()
   installFakeYouTube()
 })
@@ -17,10 +18,18 @@ afterEach(() => {
   document.head.replaceChildren()
 })
 
+/** Opens a new match first, unless one is already open. */
 async function openLink(link = LINK) {
-  fireEvent.change(screen.getByLabelText(/link do nagrania/i), { target: { value: link } })
+  const create = screen.queryByRole('button', { name: 'Nowy mecz' })
+  if (create) {
+    fireEvent.click(create)
+    // jsdom reports the changed address with a delay.
+    act(() => void window.dispatchEvent(new HashChangeEvent('hashchange')))
+  }
   // Async act lets the API promise settle.
-  await act(async () => fireEvent.click(screen.getByRole('button', { name: 'Otwórz' })))
+  await act(async () =>
+    fireEvent.change(screen.getByLabelText(/link do nagrania/i), { target: { value: link } }),
+  )
 }
 
 async function openReadyPlayer() {
@@ -185,7 +194,7 @@ test('po nieudanym pobraniu API można otworzyć ten sam link ponownie', async (
   await act(async () => document.head.querySelector('script')?.dispatchEvent(new Event('error')))
   expect(screen.getByRole('alert')).toHaveTextContent(/brak połączenia/i)
 
-  await openLink()
+  fireEvent.click(screen.getByRole('button', { name: 'Otwórz ponownie' }))
   installFakeYouTube()
   await act(async () => window.onYouTubeIframeAPIReady?.())
   FakePlayer.last.ready()
@@ -202,4 +211,29 @@ test('zmiana filmu i tryb StrictMode zostawiają jeden odtwarzacz', async () => 
   expect(first.destroyed).toBe(true)
   expect(FakePlayer.last.destroyed).toBe(false)
   expect(FakePlayer.last.options.videoId).toBe('xyz_DEF-456')
+})
+
+test('zablokowana pamięć daje ostrzeżenie, a wpisany link i odtwarzacz zostają', async () => {
+  const open = vi.spyOn(indexedDB, 'open').mockImplementation(() => {
+    throw new DOMException('Zablokowane', 'SecurityError')
+  })
+  render(<App />)
+  await openLink()
+  FakePlayer.last.ready()
+
+  expect(open).toHaveBeenCalled()
+  expect(screen.getByText(/nie pozwala zapisać danych/i)).toBeInTheDocument()
+  expect(screen.getByText(/nie udało się zapisać zmian/i)).toBeInTheDocument()
+  expect(screen.getByLabelText(/link do nagrania/i)).toHaveValue(LINK)
+  expect(screen.getByRole('button', { name: 'Odtwórz' })).toBeEnabled()
+})
+
+test('działająca pamięć nie daje ostrzeżenia', async () => {
+  vi.useRealTimers()
+  const put = vi.spyOn(IDBObjectStore.prototype, 'put')
+  render(<App />)
+  await vi.waitFor(() => expect(put).toHaveBeenCalled())
+  await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
+
+  expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })

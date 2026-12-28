@@ -1,5 +1,5 @@
 import { expect, test } from 'vitest'
-import { parseYouTubeLink } from './youtubeLink'
+import { formatYouTubeLink, parseYouTubeLink } from './youtubeLink'
 
 const videoId = 'abc_DEF-123'
 
@@ -30,4 +30,11 @@ test.each([
   `javascript:alert("${videoId}")`,
 ])('odrzuca "%s"', (link) => {
   expect(parseYouTubeLink(link)).toBeNull()
+})
+
+test.each([
+  { videoId: 'abc_DEF-123', startSeconds: 0 },
+  { videoId: 'abc_DEF-123', startSeconds: 1001 },
+])('zapisany link daje się odczytać ponownie: %o', (link) => {
+  expect(parseYouTubeLink(formatYouTubeLink(link))).toEqual(link)
 })

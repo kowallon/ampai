@@ -22,6 +22,12 @@ export function parseYouTubeLink(text: string): VideoLink | null {
   return { videoId, startSeconds: parseStart(start) }
 }
 
+/** The opposite of parseYouTubeLink, used to show a saved link again. */
+export function formatYouTubeLink({ videoId, startSeconds }: VideoLink): string {
+  const link = `https://www.youtube.com/watch?v=${videoId}`
+  return startSeconds > 0 ? `${link}&t=${startSeconds}s` : link
+}
+
 function toUrl(text: string): URL | null {
   try {
     return new URL(/^https?:\/\//i.test(text) ? text : `https://${text}`)

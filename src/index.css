@@ -28,12 +28,76 @@ input {
 
 .link-row {
   display: flex;
+  align-items: flex-start;
   gap: 0.5rem;
 }
 
-.link-row input {
-  flex: 1;
+/* Lines the button up with the input, below the label. */
+.link-row button {
+  margin-top: 1.5rem;
+}
+
+.field {
+  flex: 1 1 12rem;
   min-width: 0;
+}
+
+.field input {
+  display: block;
+  width: 100%;
+}
+
+.field .error {
+  margin: 0.25rem 0 0;
+}
+
+.field input[aria-invalid='true'] {
+  outline: 2px solid light-dark(#b00020, #ff8a94);
+}
+
+.match-form,
+.match-form fieldset {
+  display: grid;
+  align-content: start;
+  gap: 1rem;
+}
+
+.fields {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 1rem;
+}
+
+.fields fieldset {
+  flex: 1 1 16rem;
+  min-width: 0;
+}
+
+.save-status {
+  min-height: 1.5rem;
+}
+
+.match-list {
+  padding: 0;
+  list-style: none;
+}
+
+.match-list li,
+.confirm {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+}
+
+.match-list li {
+  padding: 0.5rem 0;
+  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+}
+
+.match-list a {
+  flex: 1 1 14rem;
+  overflow-wrap: anywhere;
 }
 
 .video {
@@ -58,13 +122,13 @@ input {
   margin-top: 0.75rem;
 }
 
-.rates {
+.toggles {
   display: flex;
   flex-wrap: wrap;
   gap: 0.25rem;
 }
 
-.rates [aria-pressed='true'] {
+.toggles [aria-pressed='true'] {
   font-weight: 700;
   outline: 2px solid;
   outline-offset: -2px;
@@ -74,6 +138,10 @@ input {
   min-width: 9rem;
   text-align: center;
   font-variant-numeric: tabular-nums;
+}
+
+.match-minute {
+  min-width: 12rem;
 }
 
 .time-input {

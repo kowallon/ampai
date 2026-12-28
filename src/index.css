@@ -62,6 +62,10 @@ input {
   gap: 1rem;
 }
 
+.match-form fieldset > button {
+  justify-self: start;
+}
+
 .fields {
   display: flex;
   flex-wrap: wrap;

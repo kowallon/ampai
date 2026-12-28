@@ -2,10 +2,16 @@ import { formatTime } from '../player/time'
 import type { Half, Match } from './match'
 import { parseOptionalTime } from './matchFields'
 
-/** What the coach sees in the time fields; it may be incorrect, so it is kept apart from the match. */
-export type HalfTexts = { start: string; end: string }
+/** Shared by halves and breaks. */
+type Times = Pick<Half, 'startSeconds' | 'endSeconds'>
 
-export function formatHalfTimes({ startSeconds, endSeconds }: Half): HalfTexts {
+/** What the coach sees in the time fields; it may be incorrect, so it is kept apart from the match. */
+export type TimeTexts = { start: string; end: string }
+
+export function formatTimes({
+  startSeconds,
+  endSeconds,
+}: Times): TimeTexts {
   return {
     start: startSeconds === null ? '' : formatTime(startSeconds),
     end: endSeconds === null ? '' : formatTime(endSeconds),
@@ -13,7 +19,7 @@ export function formatHalfTimes({ startSeconds, endSeconds }: Half): HalfTexts {
 }
 
 /** Reads the fields of one half. A text that is not a time leaves the saved value. */
-export function readHalfTimes(half: Half, texts: HalfTexts): Half {
+export function readHalfTimes(half: Half, texts: TimeTexts): Half {
   const start = parseOptionalTime(texts.start)
   const end = parseOptionalTime(texts.end)
   return {
@@ -23,7 +29,7 @@ export function readHalfTimes(half: Half, texts: HalfTexts): Half {
   }
 }
 
-export function hasSameTimes(a: Half, b: Half): boolean {
+export function hasSameTimes(a: Times, b: Times): boolean {
   return a.startSeconds === b.startSeconds && a.endSeconds === b.endSeconds
 }
 

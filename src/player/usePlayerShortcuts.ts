@@ -8,9 +8,7 @@ export function usePlayerShortcuts(commands: PlayerCommands, enabled: boolean) {
     if (!enabled) return
 
     const handleKeyDown = (event: KeyboardEvent) => {
-      if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)
-        return
-      if (isInside(event, 'input, textarea, select, [contenteditable]')) return
+      if (!isShortcutAllowed(event)) return
 
       if (event.key === ' ') {
         // A button reached with Tab keeps its standard Space behaviour.
@@ -29,6 +27,13 @@ export function usePlayerShortcuts(commands: PlayerCommands, enabled: boolean) {
     window.addEventListener('keydown', handleKeyDown)
     return () => window.removeEventListener('keydown', handleKeyDown)
   }, [commands, enabled])
+}
+
+/** Every shortcut in the app must check this, so that no letter is taken away from typing. */
+export function isShortcutAllowed(event: KeyboardEvent): boolean {
+  if (event.defaultPrevented || event.ctrlKey || event.altKey || event.metaKey || event.shiftKey)
+    return false
+  return !isInside(event, 'input, textarea, select, [contenteditable]')
 }
 
 function isInside(event: KeyboardEvent, selector: string): boolean {

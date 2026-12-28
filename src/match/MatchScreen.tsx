@@ -3,6 +3,7 @@ import { releaseFocus } from '../player/releaseFocus'
 import type { PlayerCommands } from '../player/useYouTubePlayer'
 import { VideoPlayer } from '../player/VideoPlayer'
 import { formatYouTubeLink } from '../player/youtubeLink'
+import { BreaksForm } from './BreaksForm'
 import { Field } from './Field'
 import { HalvesForm } from './HalvesForm'
 import { parseVideo } from './matchFields'
@@ -19,7 +20,7 @@ export function MatchScreen({ id, unsavedRef }: MatchScreenProps) {
   const { match, loadProblem, saveStatus, change } = useSavedMatch(id, unsavedRef)
   // The number changes on every submit, so the same link can be loaded again after an error.
   const [attempt, setAttempt] = useState(0)
-  // Kept here, because both the video and the halves below it need it.
+  // Kept here, because the video and the forms below it need it.
   const [player, setPlayer] = useState<PlayerCommands | null>(null)
 
   const reopenVideo = (event: SubmitEvent<HTMLFormElement>) => {
@@ -65,6 +66,8 @@ export function MatchScreen({ id, unsavedRef }: MatchScreenProps) {
 
           {/* Next to the form, so the coach sees it while typing; it must not cover the video. */}
           <SaveMessage status={saveStatus} onRetry={() => change((current) => current)} />
+          {/* Close to the video, because breaks are marked while watching. */}
+          <BreaksForm match={match} player={player} onChange={change} />
           <HalvesForm match={match} player={player} onChange={change} />
           <MatchForm match={match} onChange={change} />
         </>

@@ -1,12 +1,12 @@
 import { expect, test } from 'vitest'
-import { formatHalfTimes, readHalfTimes, setDirection } from './halfTimes'
+import { formatTimes, readHalfTimes, setDirection } from './halfTimes'
 import { createMatch, type Half } from './match'
 import { describeMatchTime } from './matchLabels'
 
 const half: Half = { startSeconds: 275, endSeconds: 3923, homeAttacks: 'right' }
 
 test('czasy połowy zamieniają się na tekst i z powrotem', () => {
-  const texts = formatHalfTimes(half)
+  const texts = formatTimes(half)
   expect(texts).toEqual({ start: '4:35', end: '1:05:23' })
   expect(readHalfTimes(half, texts)).toEqual(half)
 })

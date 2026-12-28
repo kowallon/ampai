@@ -27,6 +27,10 @@ function findHalfProblem([first, second]: Match['halves']): string | null {
 
 function findBreakProblem(match: MatchTimes): string | null {
   const breaks = match.breaks.toSorted((a, b) => a.startSeconds - b.startSeconds)
+  const [open, secondOpen] = breaks.filter(({ endSeconds }) => endSeconds === null)
+  if (open && secondOpen) {
+    return `Przerwy od ${formatTime(open.startSeconds)} i od ${formatTime(secondOpen.startSeconds)} nie mają końca. Ustaw najpierw koniec jednej z nich.`
+  }
 
   for (const [index, gameBreak] of breaks.entries()) {
     const start = formatTime(gameBreak.startSeconds)
@@ -38,8 +42,8 @@ function findBreakProblem(match: MatchTimes): string | null {
     }
 
     const previous = breaks[index - 1]
-    // A break without an end is still running, so nothing can start after it.
-    if (previous && gameBreak.startSeconds < (previous.endSeconds ?? Infinity)) {
+    // Until its end is marked, a break lasts up to the start of the next one, at least a second.
+    if (previous && gameBreak.startSeconds < (previous.endSeconds ?? previous.startSeconds + 1)) {
       return `Przerwy od ${formatTime(previous.startSeconds)} i od ${start} nakładają się na siebie.`
     }
   }

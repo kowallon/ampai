@@ -59,6 +59,7 @@ test.each<[string, [number, number | null][]]>([
   ['jedna zaraz po drugiej', [[200, 260], [260, 300]]],
   ['trwająca', [[200, null]]],
   ['trwająca po zakończonej, wpisane w odwrotnej kolejności', [[300, null], [200, 260]]],
+  ['trwająca przed późniejszą', [[300, 350], [200, null]]],
 ])('poprawne przerwy: %s', (_name, breaks) => {
   expect(findTimeProblem(matchWith({ breaks }))).toBeNull()
 })
@@ -73,7 +74,8 @@ test.each<[string, [number, number | null][], string]>([
   ['nakładają się', [[200, 300], [250, 350]], 'Przerwy od 3:20 i od 4:10 nakładają się'],
   ['jedna w drugiej', [[200, 400], [250, 300]], 'nakładają się'],
   ['nowa w odwrotnej kolejności', [[250, 350], [200, 300]], 'nakładają się'],
-  ['nowa przed końcem trwającej', [[200, null], [300, 350]], 'nakładają się'],
+  ['trwająca od tej samej sekundy co następna', [[200, null], [200, 260]], 'nakładają się'],
+  ['dwie bez końca', [[300, null], [200, null]], 'Przerwy od 3:20 i od 5:00 nie mają końca'],
 ])('błędne przerwy: %s', (_name, breaks, message) => {
   expect(findTimeProblem(matchWith({ breaks }))).toContain(message)
 })

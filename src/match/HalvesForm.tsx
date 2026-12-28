@@ -1,19 +1,17 @@
 import { useState } from 'react'
 import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
-import { formatTime } from '../player/time'
 import type { PlayerCommands } from '../player/useYouTubePlayer'
-import { TextField } from './Field'
 import {
-  formatHalfTimes,
+  formatTimes,
   hasSameTimes,
   readHalfTimes,
   setDirection,
-  type HalfTexts,
+  type TimeTexts,
 } from './halfTimes'
 import type { Half, Match } from './match'
-import { parseOptionalTime } from './matchFields'
 import { TEAM_LABELS } from './matchLabels'
 import { findTimeProblem } from './matchRules'
+import { TimeFields } from './TimeFields'
 
 type HalvesFormProps = {
   match: Match
@@ -28,10 +26,10 @@ type HalvesFormProps = {
  */
 export function HalvesForm({ match, player, onChange }: HalvesFormProps) {
   const [first, second] = match.halves
-  const [texts, setTexts] = useState({ 1: formatHalfTimes(first), 2: formatHalfTimes(second) })
+  const [texts, setTexts] = useState({ 1: formatTimes(first), 2: formatTimes(second) })
   const [problem, setProblem] = useState<string | null>(null)
 
-  const changeTexts = (half: 1 | 2, changes: Partial<HalfTexts>) => {
+  const changeTexts = (half: 1 | 2, changes: Partial<TimeTexts>) => {
     const nextTexts = { ...texts, [half]: { ...texts[half], ...changes } }
     setTexts(nextTexts)
 
@@ -82,9 +80,9 @@ type HalfFieldsProps = {
   name: string
   homeName: string
   homeAttacks: Half['homeAttacks']
-  texts: HalfTexts
+  texts: TimeTexts
   player: PlayerCommands | null
-  onTexts: (changes: Partial<HalfTexts>) => void
+  onTexts: (changes: Partial<TimeTexts>) => void
   onDirection: (direction: Half['homeAttacks']) => void
 }
 
@@ -97,32 +95,6 @@ function HalfFields({
   onTexts,
   onDirection,
 }: HalfFieldsProps) {
-  const renderTime = (edge: keyof HalfTexts, label: string, buttonLabel: string) => {
-    const parsed = parseOptionalTime(texts[edge])
-    return (
-      <div className="link-row">
-        <TextField
-          label={label}
-          placeholder="16:41"
-          text={texts[edge]}
-          error={'error' in parsed ? parsed.error : null}
-          onText={(text) => onTexts({ [edge]: text })}
-        />
-        <button
-          type="button"
-          disabled={!player}
-          onClick={(event) => {
-            const seconds = player?.getTime() ?? null
-            if (seconds !== null) onTexts({ [edge]: formatTime(seconds) })
-            releaseFocusAfterMouseClick(event)
-          }}
-        >
-          {buttonLabel}
-        </button>
-      </div>
-    )
-  }
-
   const renderDirection = (direction: Half['homeAttacks'], label: string) => (
     <button
       type="button"
@@ -140,8 +112,7 @@ function HalfFields({
   return (
     <fieldset>
       <legend>{name}</legend>
-      {renderTime('start', 'Początek na nagraniu', 'Ustaw początek')}
-      {renderTime('end', 'Koniec na nagraniu', 'Ustaw koniec')}
+      <TimeFields texts={texts} player={player} onTexts={onTexts} />
       <div>
         <div>{directionLabel}</div>
         <div className="toggles" role="group" aria-label={directionLabel}>

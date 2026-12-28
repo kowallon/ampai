@@ -14,6 +14,7 @@ function shot(id: string, result: Shot['result'], x: number, y: number, changes:
     setPieceId: null,
     assist: null,
     aim: null,
+    aimHeight: null,
     goalkeeperHand: null,
     note: '',
     source: 'human',
@@ -24,8 +25,8 @@ function shot(id: string, result: Shot['result'], x: number, y: number, changes:
 }
 
 const shots = [
-  shot('gol', 'goal', 90, 10, { aim: 10, goalkeeperHand: 'right' }),
-  shot('obrona', 'saved', 90, 90, { aim: 90, goalkeeperHand: 'right' }),
+  shot('gol', 'goal', 90, 10, { aim: 10, aimHeight: 10, goalkeeperHand: 'right' }),
+  shot('obrona', 'saved', 90, 90, { aim: 90, aimHeight: 90, goalkeeperHand: 'right' }),
   shot('pudlo', 'missed', 50, 50, { aim: 50, goalkeeperHand: 'left' }),
   shot('blok', 'blocked', 10, 50),
   shot('samoboj', 'own-goal', 95, 50),
@@ -39,6 +40,10 @@ test.each<[Partial<ShotFilter>, string[]]>([
   [{ hand: 'hand' }, ['gol']],
   [{ hand: 'no-hand' }, ['obrona']],
   [{ hand: 'center' }, ['pudlo']],
+  [{ height: 'low' }, ['gol']],
+  [{ height: 'high' }, ['obrona']],
+  [{ hand: 'hand', height: 'low' }, ['gol']],
+  [{ hand: 'no-hand', height: 'low' }, []],
   [{ zone: 'defence' }, ['blok']],
   [{ zone: 'middle' }, ['pudlo']],
   [{ zone: 'attack' }, ['gol', 'obrona', 'samoboj']],

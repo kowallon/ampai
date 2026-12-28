@@ -34,6 +34,7 @@ const shot: MatchEvent = {
   setPieceId: null,
   assist: null,
   aim: null,
+  aimHeight: null,
   goalkeeperHand: null,
 }
 const corner: MatchEvent = {

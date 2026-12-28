@@ -31,6 +31,7 @@ const goal: Shot = {
   setPieceId: null,
   assist: { kind: 'pass', playerNumber: 10, position: { x: 60, y: 70 } },
   aim: null,
+  aimHeight: null,
   goalkeeperHand: null,
 }
 const secondHalfShot: Shot = {
@@ -195,11 +196,13 @@ const rivalGoal: Shot = {
 }
 
 test('kierunek strzałów i linie na mapie pochodzą z zapisanego celu', async () => {
-  await open({ events: [{ ...goal, aim: 0, goalkeeperHand: 'right' }, secondHalfShot, loss] })
+  await open({ events: [{ ...goal, aim: 0, aimHeight: 70, goalkeeperHand: 'right' }, secondHalfShot, loss] })
 
   expect(row('Kierunek strzałów', 'Z boku, krótki słupek')).toBe('Z boku, krótki słupek111')
-  expect(row('Kierunek strzałów', 'W stronę ręki')).toBe('W stronę ręki111')
-  expect(region('Kierunek strzałów').getByText(/celu: 1, bez celu lub ręki bramkarza: 1\./)).toBeInTheDocument()
+  expect(row('Kierunek strzałów', 'W stronę ręki 1')).toBe('W stronę ręki111')
+  expect(row('Kierunek strzałów', 'W stronę ręki, nisko')).toBe('W stronę ręki, nisko000')
+  expect(row('Kierunek strzałów', 'W stronę ręki, wysoko')).toBe('W stronę ręki, wysoko111')
+  expect(region('Kierunek strzałów').getByText(/celu: 1, bez wysokości: 1, bez celu lub ręki bramkarza: 1\./)).toBeInTheDocument()
   // The goal is at the left post: 2.5 m above the middle of the right line.
   const line = map('Czerwoni')!.querySelector('.pitch-shot-line')
   expect(['x1', 'y1', 'x2', 'y2'].map((name) => line?.getAttribute(name))).toEqual(['54', '8', '60', '17.5'])

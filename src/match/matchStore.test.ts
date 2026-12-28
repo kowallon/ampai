@@ -30,6 +30,7 @@ function fullMatch(): Match {
       setPieceId: null,
       assist: { kind: 'pass', playerNumber: null, position: { x: 60, y: 10 } },
       aim: 30,
+      aimHeight: 80,
       goalkeeperHand: 'unknown',
     },
   ]
@@ -123,7 +124,7 @@ test('odczytany mecz jest taki sam jak zapisany', async () => {
 
 test('mecz w wersji 1 otwiera się z pustą listą zdarzeń i niczego nie traci', async () => {
   await saveOld(matchInVersion1())
-  const upgraded = { ...matchInVersion1(), formatVersion: 5, ownTeam: 'home', events: [] }
+  const upgraded = { ...matchInVersion1(), formatVersion: 6, ownTeam: 'home', events: [] }
 
   expect(await loadMatch('stary-mecz')).toEqual(upgraded)
   expect(await listMatches()).toEqual([upgraded])
@@ -135,11 +136,11 @@ test('mecz w wersji 2 zachowuje akcje, a jego gole mają nieuzupełnioną asyst�
   const [corner, goal, loss] = old.events
   const upgraded = {
     ...old,
-    formatVersion: 5,
+    formatVersion: 6,
     ownTeam: 'home',
     events: [
       { ...corner, highlighted: false },
-      { ...goal, assist: null, highlighted: false, aim: null, goalkeeperHand: null },
+      { ...goal, assist: null, highlighted: false, aim: null, aimHeight: null, goalkeeperHand: null },
       { ...loss, highlighted: false },
     ],
   }
@@ -217,12 +218,12 @@ test('próbny zapis wykrywa zablokowaną pamięć', async () => {
 
 test('mecz w wersji 3 zachowuje asysty, a akcje nie mają gwiazdki', async () => {
   const { formatVersion: _, ownTeam: _ownTeam, events, ...old } = fullMatch()
-  const { highlighted: _highlighted, aim: _aim, goalkeeperHand: _hand, ...oldGoal } = events[0] as Shot
+  const { highlighted: _highlighted, aim: _aim, aimHeight: _height, goalkeeperHand: _hand, ...oldGoal } = events[0] as Shot
   await saveOld({ ...old, formatVersion: 3, events: [oldGoal] })
 
   expect(await loadMatch('mecz-1')).toEqual({
     ...fullMatch(),
-    events: [{ ...events[0], aim: null, goalkeeperHand: null }],
+    events: [{ ...events[0], aim: null, aimHeight: null, goalkeeperHand: null }],
   })
 })
 
@@ -240,11 +241,23 @@ test('mecz w wersji 4 zachowuje gwiazdki, a jego strzały mają nieuzupełniony 
   await saveOld(old)
   const upgraded = {
     ...old,
-    formatVersion: 5,
+    formatVersion: 6,
     ownTeam: 'home',
-    events: [old.events[0], { ...old.events[1], aim: null, goalkeeperHand: null }, old.events[2]],
+    events: [old.events[0], { ...old.events[1], aim: null, aimHeight: null, goalkeeperHand: null }, old.events[2]],
   }
 
   expect(await loadMatch('stary-mecz')).toEqual(upgraded)
   expect(await listMatches()).toEqual([upgraded])
+})
+
+test('mecz w wersji 5 zachowuje własną drużynę, cel i rękę, a wysokość jest nieuzupełniona', async () => {
+  const { events, ...old } = { ...fullMatch(), ownTeam: 'away' as const }
+  const { aimHeight: _height, ...oldGoal } = events[0] as Shot
+  await saveOld({ ...old, formatVersion: 5, events: [oldGoal] })
+
+  expect(await loadMatch('mecz-1')).toEqual({
+    ...old,
+    formatVersion: 6,
+    events: [{ ...oldGoal, aimHeight: null }],
+  })
 })

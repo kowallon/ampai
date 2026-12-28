@@ -1,7 +1,15 @@
 import type { Match, MatchEvent, PitchPosition, SetPiece, Shot, TeamSide } from './match'
 import { isGoal } from './matchEvents'
 import { getMatchMinute } from './matchMinute'
-import { canHaveAim, getHandSide, getPostSide, type HandSide, type PostSide } from './shotAim'
+import {
+  canHaveAim,
+  getHandSide,
+  getHeightLevel,
+  getPostSide,
+  type HandSide,
+  type HeightLevel,
+  type PostSide,
+} from './shotAim'
 
 export const ZONES = ['defence', 'middle', 'attack'] as const
 export const LANES = ['left', 'center', 'right'] as const
@@ -42,11 +50,14 @@ export type ShotCount = { shots: number; onTarget: number; goals: number }
 /** Only shots that reached the goal line: goals, saved and missed ones. */
 export type DirectionStats = {
   posts: Record<PostSide, ShotCount>
-  hands: Record<HandSide, ShotCount>
+  /** All shots on that side; low and high are only those whose height is filled in. */
+  hands: Record<HandSide, Record<'all' | HeightLevel, ShotCount>>
   /** Shots that are not in posts, because their aim is not filled in. */
   withoutAim: number
   /** Shots that are not in hands, because the aim or the hand is not known. */
   withoutHand: number
+  /** Shots whose height is not filled in, also those without the aim. */
+  withoutHeight: number
 }
 
 export type TeamStats = {
@@ -149,8 +160,12 @@ function calculateDirections(allShots: Shot[], pitch: Match['pitch']): Direction
   })
   const toPost = (side: PostSide) =>
     countShots(shots.filter((shot) => getPostSide(shot, pitch) === side))
-  const toHand = (side: HandSide) =>
-    countShots(shots.filter((shot) => getHandSide(shot) === side))
+  const toHand = (side: HandSide) => {
+    const onSide = shots.filter((shot) => getHandSide(shot) === side)
+    const atLevel = (level: HeightLevel) =>
+      countShots(onSide.filter((shot) => getHeightLevel(shot) === level))
+    return { all: countShots(onSide), low: atLevel('low'), high: atLevel('high') }
+  }
 
   return {
     posts: {
@@ -162,6 +177,7 @@ function calculateDirections(allShots: Shot[], pitch: Match['pitch']): Direction
     hands: { hand: toHand('hand'), 'no-hand': toHand('no-hand'), center: toHand('center') },
     withoutAim: shots.filter((shot) => getPostSide(shot, pitch) === null).length,
     withoutHand: shots.filter((shot) => getHandSide(shot) === null).length,
+    withoutHeight: shots.filter((shot) => getHeightLevel(shot) === null).length,
   }
 }
 

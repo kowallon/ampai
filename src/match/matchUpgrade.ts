@@ -6,10 +6,18 @@ import {
   type Shot,
 } from './match'
 
-type ShotV4 = Omit<Shot, 'aim' | 'goalkeeperHand'>
+type ShotV5 = Omit<Shot, 'aimHeight'>
+
+/** Version 5 had only the side of the aim, without its height. */
+type MatchV5 = Omit<Match, 'formatVersion' | 'events'> & {
+  formatVersion: 5
+  events: (ShotV5 | SetPiece | DangerousLoss)[]
+}
+
+type ShotV4 = Omit<ShotV5, 'aim' | 'goalkeeperHand'>
 
 /** Version 4 had no own team, and shots without the aim and the goalkeeper's hand. */
-type MatchV4 = Omit<Match, 'formatVersion' | 'ownTeam' | 'events'> & {
+type MatchV4 = Omit<MatchV5, 'formatVersion' | 'ownTeam' | 'events'> & {
   formatVersion: 4
   events: (ShotV4 | SetPiece | DangerousLoss)[]
 }
@@ -33,7 +41,7 @@ type MatchV2 = Omit<MatchV3, 'formatVersion' | 'events'> & {
 type MatchV1 = Omit<MatchV2, 'formatVersion' | 'events'> & { formatVersion: 1 }
 
 /** Any version that may still be in the coach's browser. */
-export type SavedMatch = Match | MatchV4 | MatchV3 | MatchV2 | MatchV1
+export type SavedMatch = Match | MatchV5 | MatchV4 | MatchV3 | MatchV2 | MatchV1
 
 /**
  * Converts a saved match to the current version, without changing the saved one.
@@ -59,12 +67,21 @@ export function upgradeMatch(saved: SavedMatch): Match {
     })
   }
   if (saved.formatVersion === 4) {
-    return {
+    return upgradeMatch({
       ...saved,
-      formatVersion: MATCH_FORMAT_VERSION,
+      formatVersion: 5,
       ownTeam: 'home',
       events: saved.events.map((event) =>
         event.type === 'shot' ? { ...event, aim: null, goalkeeperHand: null } : event,
+      ),
+    })
+  }
+  if (saved.formatVersion === 5) {
+    return {
+      ...saved,
+      formatVersion: MATCH_FORMAT_VERSION,
+      events: saved.events.map((event) =>
+        event.type === 'shot' ? { ...event, aimHeight: null } : event,
       ),
     }
   }

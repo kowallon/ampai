@@ -140,8 +140,9 @@ function Report({ match, onChange, children }: ReportProps) {
       <section aria-labelledby="directions-heading">
         <h3 id="directions-heading">Kierunek strzałów</h3>
         <p className="hint">
-          Strony bramki to jej skrajne trzecie części, a środek to część środkowa. Z kilku strzałów
-          nie wynika jeszcze wniosek.
+          Strony bramki to jej skrajne trzecie części, a środek to część środkowa. „Nisko” to
+          dolna połowa bramki, a „wysoko” górna i strzały nad nią. Z kilku strzałów nie wynika jeszcze
+          wniosek.
         </p>
         <TeamTables match={match} stats={stats} sides={sides} Table={DirectionsTable} />
       </section>

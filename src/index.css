@@ -270,6 +270,12 @@ textarea {
   stroke-dasharray: 5 3;
 }
 
+.goal-ball {
+  fill: #ffeb3b;
+  stroke: #000;
+  stroke-width: 0.75;
+}
+
 .pitch-directions {
   display: grid;
   grid-template-columns: 1fr auto 1fr;

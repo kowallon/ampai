@@ -16,7 +16,7 @@ import type { Parsed } from './matchFields'
 import { getMatchMinute } from './matchMinute'
 import { findNewEventProblem } from './matchRules'
 import { convertPosition } from './pitchPosition'
-import { getAim, getGoalkeeperHand } from './shotAim'
+import { getAim, getAimHeight, getGoalkeeperHand } from './shotAim'
 
 /**
  * An event that the coach is still describing or correcting. Null means "not chosen yet".
@@ -49,6 +49,8 @@ export type EventDraft = {
   assistPosition: PitchPosition | null
   /** Saved in the same way. Read it with getAim, because it may not fit a changed result. */
   aim: Shot['aim']
+  /** Read it with getAimHeight, for the same reason. */
+  aimHeight: Shot['aimHeight']
   /** Read it with getGoalkeeperHand, which adds a suggestion. */
   goalkeeperHand: Shot['goalkeeperHand']
   /** Which place the next click on the pitch marks; read it with getPickTarget. */
@@ -83,6 +85,7 @@ export function startDraft(
       assistPlayer: null,
       assistPosition: null,
       aim: null,
+      aimHeight: null,
       goalkeeperHand: null,
       pickTarget: 'event',
     },
@@ -110,6 +113,7 @@ export function editEvent(match: Match, event: MatchEvent): EventDraft {
     assistPlayer: assist?.kind === 'pass' ? (assist.playerNumber ?? 'unknown') : null,
     assistPosition: getScreenAssist(match, event),
     aim: event.type === 'shot' ? event.aim : null,
+    aimHeight: event.type === 'shot' ? event.aimHeight : null,
     goalkeeperHand: event.type === 'shot' ? event.goalkeeperHand : null,
     pickTarget: assist?.kind === 'pass' ? 'event' : 'assist',
   }
@@ -192,6 +196,7 @@ export function createEvent(match: Match, draft: EventDraft, newId: string): Par
           setPieceId: getLinkedIds(match, draft)[0] ?? null,
           assist: createAssist(match, draft, toSaved),
           aim: getAim(draft),
+          aimHeight: getAimHeight(draft),
           goalkeeperHand: getGoalkeeperHand(match, draft),
         },
       }

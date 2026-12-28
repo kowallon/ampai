@@ -2,6 +2,7 @@ import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
 import { Choices } from './Choices'
 import {
   HAND_SIDE_LABELS,
+  HEIGHT_LABELS,
   LANE_LABELS,
   SHOT_FILTER_LABELS,
   toOptions,
@@ -30,6 +31,12 @@ export function ShotFilters({ filter, onFilter }: ShotFiltersProps) {
         onChoose={(hand) => onFilter({ ...filter, hand })}
       />
       <Choices
+        label="Wysokość strzału"
+        options={[['all', 'Wszystkie'], ...toOptions(HEIGHT_LABELS)]}
+        chosen={filter.height}
+        onChoose={(height) => onFilter({ ...filter, height })}
+      />
+      <Choices
         label="Strefa: długość boiska"
         options={[['all', 'Wszystkie'], ...toOptions(ZONE_LABELS)]}
         chosen={filter.zone}
@@ -46,10 +53,11 @@ export function ShotFilters({ filter, onFilter }: ShotFiltersProps) {
 }
 
 /** The chosen conditions in words, also for paper, where the buttons are not visible. */
-export function describeFilter({ result, hand, zone, lane }: ShotFilter): string {
+export function describeFilter({ result, hand, height, zone, lane }: ShotFilter): string {
   return [
     result !== 'all' && `wynik: ${SHOT_FILTER_LABELS[result]}`,
     hand !== 'all' && `strona bramkarza: ${HAND_SIDE_LABELS[hand]}`,
+    height !== 'all' && `wysokość: ${HEIGHT_LABELS[height]}`,
     zone !== 'all' && `długość boiska: ${ZONE_LABELS[zone]}`,
     lane !== 'all' && `szerokość boiska: ${LANE_LABELS[lane]}`,
   ]

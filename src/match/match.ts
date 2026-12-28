@@ -1,7 +1,7 @@
 import type { VideoLink } from '../player/youtubeLink'
 
 /** Increase when the shape of Match changes, and convert older matches in matchUpgrade.ts. */
-export const MATCH_FORMAT_VERSION = 5
+export const MATCH_FORMAT_VERSION = 6
 
 export type TeamSide = 'home' | 'away'
 
@@ -77,6 +77,11 @@ export type Shot = EventBase & {
    * It does not depend on the direction of attack, so it never turns. Null means "not filled in".
    */
   aim: number | null
+  /**
+   * How high the ball was there, in percent of the goal height: 0 is the ground, 100 the crossbar,
+   * and more is above the goal. Always null without the aim; shots saved earlier have only the aim.
+   */
+  aimHeight: number | null
   /** "Unknown" is the coach's answer; null means "not filled in". No other data about the goalkeeper. */
   goalkeeperHand: 'left' | 'right' | 'unknown' | null
 }

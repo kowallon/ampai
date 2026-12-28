@@ -1,7 +1,7 @@
 import type { Assist, DangerousLoss, Match, MatchEvent, SetPiece, Shot, TeamSide } from './match'
 import { formatTime } from '../player/time'
 import { formatMatchMinute, getMatchMinute } from './matchMinute'
-import type { HandSide, PostSide } from './shotAim'
+import type { HandSide, HeightLevel, PostSide } from './shotAim'
 import type { ShotFilter } from './shotFilter'
 import type { Lane, Zone } from './statistics'
 
@@ -39,6 +39,8 @@ export const HAND_SIDE_LABELS: Record<HandSide, string> = {
   'no-hand': 'W stronę bez ręki',
   center: 'W środek bramki',
 }
+
+export const HEIGHT_LABELS: Record<HeightLevel, string> = { low: 'Nisko', high: 'Wysoko' }
 
 export const SHOT_FILTER_LABELS: Record<ShotFilter['result'], string> = {
   all: 'Wszystkie',

@@ -15,9 +15,11 @@ import {
 } from './matchEvents'
 import {
   getAim,
+  getAimHeight,
   getAimPosition,
   getGoalkeeperHand,
   getHandSide,
+  getHeightLevel,
   getPostSide,
   setDraftAim,
   toAim,
@@ -37,6 +39,7 @@ function shot(changes: Partial<Shot> = {}): Shot {
     setPieceId: null,
     assist: null,
     aim: 10,
+    aimHeight: 20,
     goalkeeperHand: 'left',
     note: '',
     source: 'human',
@@ -74,22 +77,71 @@ function created(match: Match, draft: EventDraft): Shot {
 }
 
 test('kliknięcie w rysunek daje cel: słupki to 0 i 100, a brzegi są obok bramki', () => {
-  const area = { left: 10, width: 220 }
+  const area = { left: 10, top: 20, width: 220, height: 145 }
 
   for (const [x, aim] of [[10, -60], [70, 0], [120, 50], [170, 100], [230, 160]] as const) {
-    expect(toAim(x, area)).toBeCloseTo(aim, 9)
+    expect(toAim({ clientX: x, clientY: 20 }, area).aim).toBeCloseTo(aim, 9)
+  }
+  // From the top: 30% over the crossbar, the goal, and 15% under the ground line.
+  for (const [y, height] of [[20, 130], [50, 100], [100, 50], [150, 0], [165, -15]] as const) {
+    expect(toAim({ clientX: 10, clientY: y }, area).aimHeight).toBeCloseTo(height, 9)
   }
 })
 
-test('gol i strzał obroniony nie mają celu poza słupkami, a niecelny może', () => {
+test('gol i strzał obroniony trafiają w światło bramki', () => {
   const match = testMatch()
-  expect(setDraftAim(newShot(match, { shotResult: 'goal' }), 110).aim).toBe(100)
-  expect(setDraftAim(newShot(match), -5).aim).toBe(0)
-  const missed = setDraftAim(newShot(match, { shotResult: 'missed' }), 130)
-  expect(getAim(missed)).toBe(130)
+  const goal = newShot(match, { shotResult: 'goal' })
 
-  expect(getAim({ ...missed, shotResult: 'goal' })).toBeNull()
-  expect(getAim({ ...missed, aim: 100, shotResult: 'goal' })).toBe(100)
+  expect(setDraftAim(goal, { aim: 110, aimHeight: 120 })).toMatchObject({ aim: 100, aimHeight: 100 })
+  expect(setDraftAim(newShot(match), { aim: -5, aimHeight: -5 })).toMatchObject({ aim: 0, aimHeight: 0 })
+})
+
+test.each([
+  // Inside the goal, also on the posts, the ball must have gone over it.
+  [50, 20, 50, 115],
+  [0, 100, 0, 115],
+  [100, 125, 100, 125],
+  // Beside the goal every height is possible.
+  [130, 20, 130, 20],
+  [-1, -10, -1, 0],
+  [-80, 140, -60, 130],
+])('niecelny kliknięty w %d, %d zapisuje się jako %d, %d', (aim, aimHeight, savedAim, savedHeight) => {
+  const match = testMatch()
+  const draft = setDraftAim(newShot(match, { shotResult: 'missed' }), { aim, aimHeight })
+
+  expect(created(match, draft)).toMatchObject({ aim: savedAim, aimHeight: savedHeight })
+})
+
+test('zmiana wyniku usuwa tylko to, co do niego nie pasuje', () => {
+  const match = testMatch()
+  const aimed = (changes: Partial<EventDraft>) => {
+    const draft = newShot(match, changes)
+    return [getAim(draft), getAimHeight(draft)]
+  }
+
+  expect(aimed({ shotResult: 'goal', aim: 130, aimHeight: 20 })).toEqual([null, null])
+  expect(aimed({ shotResult: 'goal', aim: 100, aimHeight: 115 })).toEqual([100, null])
+  expect(aimed({ shotResult: 'missed', aim: 50, aimHeight: 20 })).toEqual([50, null])
+  expect(aimed({ shotResult: 'goal', aim: 50, aimHeight: 100 })).toEqual([50, 100])
+  expect(aimed({ shotResult: 'goal', aim: null, aimHeight: 20 })).toEqual([null, null])
+})
+
+test('edycja strzału bez wysokości zachowuje cel i niczego nie dopisuje', () => {
+  const saved = shot({ aimHeight: null })
+  const match = testMatch([saved])
+
+  expect(created(match, editEvent(match, saved))).toEqual(saved)
+})
+
+test.each([
+  [0, 'low'],
+  [49.9, 'low'],
+  [50, 'high'],
+  [100, 'high'],
+  [130, 'high'],
+  [null, null],
+])('wysokość %s to: %s', (aimHeight, level) => {
+  expect(getHeightLevel({ aimHeight })).toBe(level)
 })
 
 test('zmiana wyniku na zablokowany albo samobój usuwa cel i rękę', () => {
@@ -98,6 +150,7 @@ test('zmiana wyniku na zablokowany albo samobój usuwa cel i rękę', () => {
   for (const shotResult of ['blocked', 'own-goal'] as const) {
     expect(created(match, { ...editEvent(match, saved), shotResult })).toMatchObject({
       aim: null,
+      aimHeight: null,
       goalkeeperHand: null,
     })
   }

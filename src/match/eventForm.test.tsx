@@ -305,13 +305,15 @@ test('cel i ręka bramkarza zapisują się, a linia jest na boisku także po wyb
   choose('Wynik', 'Obroniony')
   expect(pitchLines()).toHaveLength(0)
   // The drawing is 100 pixels wide for 220% of the goal, so its middle is the middle of the goal.
-  fireEvent.click(goalDrawing()!, { clientX: 50 })
+  fireEvent.click(goalDrawing()!, { clientX: 50, clientY: 80 })
+  expect(goalDrawing()).toHaveAccessibleName(/cel zaznaczony, nisko/)
+  expect(goalDrawing()!.querySelector('.goal-ball')).toHaveAttribute('cx', '50')
   choose(HAND, 'Prawa')
   expect(pitchLines()).toHaveLength(1)
   save()
 
   await waitFor(async () =>
-    expect(await savedEvents()).toMatchObject([{ aim: 50, goalkeeperHand: 'right' }]),
+    expect(await savedEvents()).toMatchObject([{ aim: 50, aimHeight: 14, goalkeeperHand: 'right' }]),
   )
   expect(pitchLines()).toHaveLength(0)
   fireEvent.click(screen.getByRole('button', { name: /^10:00 · Strzał/ }))

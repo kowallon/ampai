@@ -2,12 +2,13 @@ import type { Match, SetPiece, TeamSide } from './match'
 import {
   getTeamName,
   HAND_SIDE_LABELS,
+  HEIGHT_LABELS,
   LANE_LABELS,
   POST_SIDE_LABELS,
   SET_PIECE_KIND_LABELS,
   ZONE_LABELS,
 } from './matchLabels'
-import { HAND_SIDES, POST_SIDES } from './shotAim'
+import { HAND_SIDES, HEIGHT_LEVELS, POST_SIDES } from './shotAim'
 import { LANES, ZONES, type MatchStats, type ShotCount, type TeamStats } from './statistics'
 
 type TableProps = {
@@ -143,13 +144,19 @@ export function PlayersTable({ team, stats }: { team: string; stats: TeamStats }
   )
 }
 
-/** Where the shots went: which post, and the side of the goalkeeper's hand. */
+/** Where the shots went: which post, and the side of the goalkeeper's hand, low or high. */
 export function DirectionsTable({ team, stats }: { team: string; stats: TeamStats }) {
-  const { posts, hands, withoutAim, withoutHand } = stats.directions
+  const { posts, hands, withoutAim, withoutHand, withoutHeight } = stats.directions
   if (stats.shots === 0) return <p>{team}: brak strzałów.</p>
   const rows: [label: string, count: ShotCount][] = [
     ...POST_SIDES.map((side): [string, ShotCount] => [POST_SIDE_LABELS[side], posts[side]]),
-    ...HAND_SIDES.map((side): [string, ShotCount] => [HAND_SIDE_LABELS[side], hands[side]]),
+    ...HAND_SIDES.flatMap((side): [string, ShotCount][] => [
+      [HAND_SIDE_LABELS[side], hands[side].all],
+      ...HEIGHT_LEVELS.map((level): [string, ShotCount] => [
+        `${HAND_SIDE_LABELS[side]}, ${HEIGHT_LABELS[level].toLowerCase()}`,
+        hands[side][level],
+      ]),
+    ]),
   ]
   const blocked = stats.shots - withoutAim - POST_SIDES.reduce((sum, side) => sum + posts[side].shots, 0)
   return (
@@ -178,7 +185,8 @@ export function DirectionsTable({ team, stats }: { team: string; stats: TeamStat
         </table>
       </div>
       <p>
-        Bez zaznaczonego celu: {withoutAim}, bez celu lub ręki bramkarza: {withoutHand}
+        Bez zaznaczonego celu: {withoutAim}, bez wysokości: {withoutHeight}, bez celu lub ręki
+        bramkarza: {withoutHand}
         {blocked > 0 && `, zablokowane (bez kierunku): ${blocked}`}.
       </p>
     </div>

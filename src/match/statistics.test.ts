@@ -32,7 +32,7 @@ function shot(
   playerNumber: number | null,
   changes: Partial<Shot> = {},
 ): Shot {
-  return { ...base, id, type: 'shot', team, seconds, result, playerNumber, setPieceId: null, assist: null, aim: null, goalkeeperHand: null, ...changes }
+  return { ...base, id, type: 'shot', team, seconds, result, playerNumber, setPieceId: null, assist: null, aim: null, aimHeight: null, goalkeeperHand: null, ...changes }
 }
 
 function setPiece(
@@ -186,14 +186,14 @@ test('kierunek strzałów zgadza się z ręcznym liczeniem', () => {
   const { total, halves } = calculateStats(
     testMatch([
       // From the left wing: near post past the right hand, far post on the other side.
-      shot('a', 'home', FIRST, 'goal', 7, { position: left, aim: 10, goalkeeperHand: 'right' }),
-      shot('b', 'home', FIRST + 40, 'missed', 7, { position: left, aim: 120, goalkeeperHand: 'right' }),
+      shot('a', 'home', FIRST, 'goal', 7, { position: left, aim: 10, aimHeight: 80, goalkeeperHand: 'right' }),
+      shot('b', 'home', FIRST + 40, 'missed', 7, { position: left, aim: 120, aimHeight: 10, goalkeeperHand: 'right' }),
       // From the right wing: the same places are the far and the near post.
-      shot('c', 'home', FIRST + 80, 'saved', 7, { position: right, aim: 10, goalkeeperHand: 'left' }),
-      shot('d', 'home', SECOND, 'goal', 7, { position: right, aim: 90, goalkeeperHand: 'left' }),
+      shot('c', 'home', FIRST + 80, 'saved', 7, { position: right, aim: 10, aimHeight: 90, goalkeeperHand: 'left' }),
+      shot('d', 'home', SECOND, 'goal', 7, { position: right, aim: 90, aimHeight: 20, goalkeeperHand: 'left' }),
       shot('e', 'home', SECOND + 40, 'saved', 7, { position: right, aim: 50, goalkeeperHand: 'left' }),
       // From the front, with an unknown hand.
-      shot('f', 'home', SECOND + 80, 'saved', 7, { aim: 5, goalkeeperHand: 'unknown' }),
+      shot('f', 'home', SECOND + 80, 'saved', 7, { aim: 5, aimHeight: 5, goalkeeperHand: 'unknown' }),
       shot('g', 'home', SECOND + 120, 'missed', 7),
       shot('h', 'home', SECOND + 160, 'blocked', 7),
       shot('i', 'home', SECOND + 200, 'own-goal', null),
@@ -203,13 +203,19 @@ test('kierunek strzałów zgadza się z ręcznym liczeniem', () => {
 
   expect(total.home.directions).toEqual({
     posts: { near: count(2, 2, 2), far: count(2, 1, 0), center: count(1, 1, 0), front: count(1, 1, 0) },
-    hands: { hand: count(2, 2, 2), 'no-hand': count(2, 1, 0), center: count(1, 1, 0) },
+    hands: {
+      hand: { all: count(2, 2, 2), low: count(1, 1, 1), high: count(1, 1, 1) },
+      'no-hand': { all: count(2, 1, 0), low: count(1, 0, 0), high: count(1, 1, 0) },
+      // The height of shot e is not filled in.
+      center: { all: count(1, 1, 0), low: count(0, 0, 0), high: count(0, 0, 0) },
+    },
     withoutAim: 1,
     withoutHand: 2,
+    withoutHeight: 2,
   })
   expect(halves[0].home.directions.posts.near).toEqual(count(1, 1, 1))
   expect(total.away.directions.posts.near).toEqual(count(1, 1, 1))
-  expect(total.away.directions.hands['no-hand']).toEqual(count(1, 1, 1))
+  expect(total.away.directions.hands['no-hand'].all).toEqual(count(1, 1, 1))
 })
 
 test('szerokość boiska przesuwa granicę strzału na wprost', () => {

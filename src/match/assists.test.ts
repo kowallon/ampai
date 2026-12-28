@@ -27,6 +27,7 @@ const goal: Shot = {
   setPieceId: null,
   assist: { kind: 'pass', playerNumber: 10, position: { x: 60, y: 70 } },
   aim: null,
+  aimHeight: null,
   goalkeeperHand: null,
   note: '',
   source: 'human',

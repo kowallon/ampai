@@ -5,6 +5,13 @@ import { sortEvents, type EventDraft } from './matchEvents'
 export const GOAL_WIDTH = 5
 /** How far beside the goal a missed shot can be marked, in percent of the goal width. */
 export const AIM_MARGIN = 60
+/** The space over and under the goal in its drawing, in percent of the goal height. */
+export const AIM_ABOVE = 30
+export const AIM_BELOW = 15
+/** Where a missed shot goes when it was clicked inside the goal. */
+const JUST_OVER_GOAL = 115
+/** Half of the goal, 1 m. The border belongs to the high part. */
+export const HIGH_FROM = 50
 /** The middle of the goal is its middle third. Both borders belong to it, so the sides are equal. */
 export const GOAL_THIRDS = [100 / 3, 200 / 3] as const
 
@@ -26,16 +33,44 @@ export function getAim(draft: EventDraft): number | null {
   return shotResult === 'missed' || (aim >= 0 && aim <= 100) ? aim : null
 }
 
-/** A goal or a saved shot clicked just beside the goal gets the nearest post. */
-export function setDraftAim(draft: EventDraft, aim: number): EventDraft {
-  const [min, max] =
-    draft.shotResult === 'missed' ? [-AIM_MARGIN, 100 + AIM_MARGIN] : [0, 100]
-  return { ...draft, aim: Math.min(max, Math.max(min, aim)) }
+/** The marked height, if it fits the result: only a missed shot can go over the goal. */
+export function getAimHeight(draft: EventDraft): number | null {
+  const aim = getAim(draft)
+  const { aimHeight, shotResult } = draft
+  if (aim === null || aimHeight === null) return null
+  const isInGoal = aim >= 0 && aim <= 100 && aimHeight <= 100
+  return isInGoal === (shotResult !== 'missed') ? aimHeight : null
+}
+
+export type AimPoint = { aim: number; aimHeight: number }
+
+/**
+ * Moves a click to the nearest place that fits the result. A goal or a saved shot is always in the
+ * goal, and a missed one clicked inside the goal went over it.
+ */
+export function setDraftAim(draft: EventDraft, point: AimPoint): EventDraft {
+  if (draft.shotResult !== 'missed') {
+    return { ...draft, aim: clamp(point.aim, 0, 100), aimHeight: clamp(point.aimHeight, 0, 100) }
+  }
+  const aim = clamp(point.aim, -AIM_MARGIN, 100 + AIM_MARGIN)
+  const lowest = aim >= 0 && aim <= 100 ? JUST_OVER_GOAL : 0
+  return { ...draft, aim, aimHeight: clamp(point.aimHeight, lowest, 100 + AIM_ABOVE) }
+}
+
+function clamp(value: number, min: number, max: number): number {
+  return Math.min(max, Math.max(min, value))
 }
 
 /** Converts a click to an aim, given where the drawing of the goal with its margins is. */
-export function toAim(clientX: number, { left, width }: Pick<DOMRect, 'left' | 'width'>): number {
-  return ((clientX - left) / width) * (100 + 2 * AIM_MARGIN) - AIM_MARGIN
+export function toAim(
+  click: { clientX: number; clientY: number },
+  { left, top, width, height }: Pick<DOMRect, 'left' | 'top' | 'width' | 'height'>,
+): AimPoint {
+  return {
+    aim: ((click.clientX - left) / width) * (100 + 2 * AIM_MARGIN) - AIM_MARGIN,
+    // On the screen y grows down, and the height of the ball grows up.
+    aimHeight: 100 + AIM_ABOVE - ((click.clientY - top) / height) * (AIM_ABOVE + 100 + AIM_BELOW),
+  }
 }
 
 /** The place on the goal line, saved like other places: the team attacks right, its left is at the top. */
@@ -94,4 +129,13 @@ export function getHandSide({ aim, goalkeeperHand }: Pick<Shot, 'aim' | 'goalkee
   if (goalSide === 'center') return 'center'
   // The goalkeeper faces the shooter, so the goalkeeper's right hand is on the shooter's left.
   return goalSide === (goalkeeperHand === 'right' ? 'left' : 'right') ? 'hand' : 'no-hand'
+}
+
+export const HEIGHT_LEVELS = ['low', 'high'] as const
+export type HeightLevel = (typeof HEIGHT_LEVELS)[number]
+
+/** Null when the height is not filled in. A shot over the goal is high. */
+export function getHeightLevel({ aimHeight }: Pick<Shot, 'aimHeight'>): HeightLevel | null {
+  if (aimHeight === null) return null
+  return aimHeight < HIGH_FROM ? 'low' : 'high'
 }

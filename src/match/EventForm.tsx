@@ -154,7 +154,7 @@ export function EventForm({
   return (
     <section
       ref={sectionRef}
-      className="match-form event-form"
+      className="card match-form event-form"
       aria-label="Zapis akcji"
       onClick={releaseFocusAfterMouseClick}
     >
@@ -196,7 +196,7 @@ export function EventForm({
             </p>
           )}
           <div className="toggles">
-            <button type="button" onClick={save}>
+            <button type="button" className="primary" onClick={save}>
               Zapisz
             </button>
             <button type="button" onClick={close}>

@@ -48,8 +48,12 @@ export function MatchScreen({ id, unsavedRef }: MatchScreenProps) {
 
       {match && (
         <>
-          <h2>{formatMatchTitle(match)}</h2>
-          <a href={reportAddress(id)}>Raport z meczu →</a>
+          <div className="heading-row">
+            <h2>{formatMatchTitle(match)}</h2>
+            <a className="button" href={reportAddress(id)}>
+              Raport z meczu →
+            </a>
+          </div>
           <form className="link-row" onSubmit={reopenVideo}>
             <Field
               label="Link do nagrania na YouTube"

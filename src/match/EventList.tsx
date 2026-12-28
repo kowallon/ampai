@@ -30,7 +30,11 @@ export function EventList({
   const [idToConfirm, setIdToConfirm] = useState<string | null>(null)
 
   return (
-    <section aria-labelledby="events-heading" onClick={releaseFocusAfterMouseClick}>
+    <section
+      className="card"
+      aria-labelledby="events-heading"
+      onClick={releaseFocusAfterMouseClick}
+    >
       <h3 id="events-heading">Zapisane akcje ({match.events.length})</h3>
       <p className="hint">
         {match.events.length === 0
@@ -67,7 +71,7 @@ export function EventList({
               {idToConfirm === event.id && !disabled ? (
                 <span className="confirm" role="group" aria-label="Potwierdzenie usunięcia">
                   Usunąć na stałe?
-                  <button type="button" onClick={() => onDelete(event.id)}>
+                  <button type="button" className="danger" onClick={() => onDelete(event.id)}>
                     Tak, usuń
                   </button>
                   <button type="button" autoFocus onClick={() => setIdToConfirm(null)}>
@@ -86,6 +90,7 @@ export function EventList({
                   </button>
                   <button
                     type="button"
+                    className="danger"
                     disabled={disabled}
                     aria-label={`Usuń: ${description}`}
                     onClick={() => setIdToConfirm(event.id)}

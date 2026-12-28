@@ -65,7 +65,7 @@ export function BreaksForm({ match, player, onChange }: BreaksFormProps) {
     }))
 
   return (
-    <section className="match-form" aria-label="Przerwy w grze">
+    <section className="card match-form" aria-label="Przerwy w grze">
       <div className="controls">
         <button
           type="button"
@@ -171,7 +171,7 @@ function BreakFields({
         ))}
       </div>
       <TimeFields texts={texts} startRequired player={player} onTexts={onTexts} />
-      <button type="button" onClick={onDelete}>
+      <button type="button" className="danger" onClick={onDelete}>
         Usuń przerwę
       </button>
     </fieldset>

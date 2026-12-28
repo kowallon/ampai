@@ -31,7 +31,7 @@ export function ReportSection({
   const contentId = `${id}-content`
   return (
     <section
-      className={isOpen && isPrinted ? className : `${className} no-print`}
+      className={`card ${className} ${isOpen && isPrinted ? '' : 'no-print'}`}
       aria-labelledby={headingId}
       onClick={onClick}
     >

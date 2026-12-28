@@ -5,6 +5,15 @@
     <meta name="viewport" content="width=device-width, initial-scale=1.0" />
     <meta name="description" content="Analiza meczów ampfutbolu dla trenerów" />
     <title>AmpAi</title>
+    <script>
+      // Before the first drawing, so the page never flashes in the other theme. See src/theme.ts.
+      try {
+        const theme = localStorage.getItem('ampai-theme')
+        if (theme === 'light' || theme === 'dark') document.documentElement.dataset.theme = theme
+      } catch {
+        // Blocked storage: the theme of the system stays.
+      }
+    </script>
   </head>
   <body>
     <div id="root"></div>

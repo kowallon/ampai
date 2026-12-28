@@ -2,10 +2,113 @@
   color-scheme: light dark;
   font-family: system-ui, sans-serif;
   line-height: 1.5;
+
+  /* All colors are here, named by their role: the light version first, then the dark one. */
+  --page: light-dark(#f3f6f3, #111613);
+  --card: light-dark(#fff, #1b221e);
+  --text: light-dark(#18201b, #e6ece7);
+  --muted: light-dark(#55615a, #a5b2a9);
+  --border: light-dark(#d8dfd9, #343f38);
+  --control-border: light-dark(#7d8a81, #75837a);
+  --hover: light-dark(#edf2ee, #27312b);
+  --accent: light-dark(#1f6b3a, #7fd197);
+  --on-accent: light-dark(#fff, #08210f);
+  --chosen: light-dark(#e1f0e5, #21402c);
+  --on-chosen: light-dark(#14502a, #b9efc9);
+  --error: light-dark(#b3261e, #ff9c94);
+  --warning: light-dark(#a86200, #ffc06b);
+  --warning-back: light-dark(#fdf2de, #33291a);
+  --shadow: light-dark(#0000001a, #0000);
+
+  /* The pitch and the goal look the same in both themes. */
+  --grass: #2e7d32;
+  --grass-edge: #1b5e20;
+  --pitch-line: #fff;
+  --pitch-ink: #000;
+  --mark: #ffeb3b;
+
+  --radius: 0.5rem;
+}
+
+/* Chosen by the coach; without it the browser decides. */
+:root[data-theme='light'] {
+  color-scheme: light;
+}
+
+:root[data-theme='dark'] {
+  color-scheme: dark;
 }
 
 body {
   margin: 0;
+  background: var(--page);
+  color: var(--text);
+}
+
+h1,
+h2,
+h3 {
+  line-height: 1.25;
+}
+
+a {
+  color: var(--accent);
+}
+
+:focus-visible {
+  outline: 3px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.card {
+  margin: 1rem 0;
+  padding: 1rem;
+  border: 1px solid var(--border);
+  border-radius: 0.875rem;
+  background: var(--card);
+  box-shadow: 0 1px 3px var(--shadow);
+}
+
+.card > :first-child {
+  margin-top: 0;
+}
+
+.card > :last-child {
+  margin-bottom: 0;
+}
+
+.app-header,
+.heading-row {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  justify-content: space-between;
+  gap: 0.5rem 1rem;
+  margin-bottom: 1rem;
+}
+
+.app-header h1,
+.heading-row h2 {
+  margin: 0;
+  overflow-wrap: anywhere;
+}
+
+.app-header h1 {
+  color: var(--accent);
+  font-size: 1.5rem;
+}
+
+.theme-switch {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.25rem 0.5rem;
+  color: var(--muted);
+  font-size: 0.875rem;
+}
+
+.theme-switch button {
+  min-height: 2rem;
 }
 
 main {
@@ -24,12 +127,70 @@ form {
 }
 
 button,
+.button,
 input,
 textarea {
   box-sizing: border-box;
   min-height: 2.5rem;
   padding: 0.25rem 0.75rem;
+  border: 1px solid var(--control-border);
+  border-radius: var(--radius);
+  background: var(--card);
+  color: var(--text);
   font: inherit;
+}
+
+button {
+  cursor: pointer;
+}
+
+.button {
+  display: inline-flex;
+  align-items: center;
+  text-decoration: none;
+}
+
+/* :where keeps this weaker than the look of a chosen or main button. */
+button:where(:hover:enabled),
+.button:hover {
+  background: var(--hover);
+}
+
+:disabled {
+  opacity: 0.55;
+  cursor: default;
+}
+
+.primary {
+  border-color: var(--accent);
+  background: var(--accent);
+  color: var(--on-accent);
+  font-weight: 600;
+}
+
+.primary:hover:enabled {
+  filter: brightness(1.1);
+}
+
+.danger {
+  color: var(--error);
+}
+
+::placeholder {
+  color: var(--muted);
+  opacity: 1;
+}
+
+fieldset {
+  margin: 0;
+  padding: 0.75rem 1rem 1rem;
+  border: 1px solid var(--border);
+  border-radius: var(--radius);
+}
+
+legend {
+  padding: 0 0.25rem;
+  font-weight: 600;
 }
 
 .link-row {
@@ -59,7 +220,8 @@ textarea {
 }
 
 .field input[aria-invalid='true'] {
-  outline: 2px solid light-dark(#b00020, #ff8a94);
+  border-color: var(--error);
+  box-shadow: 0 0 0 1px var(--error);
 }
 
 .match-form,
@@ -100,7 +262,8 @@ textarea {
 .event-list {
   max-height: 24rem;
   margin: 0;
-  padding: 0;
+  /* Room for the outline of a focused button, which would be cut off. */
+  padding: 5px;
   overflow-y: auto;
   list-style: none;
 }
@@ -113,8 +276,26 @@ textarea {
 }
 
 .event-list li {
-  padding: 0.25rem;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  padding: 0.25rem 0;
+  border-bottom: 1px solid var(--border);
+}
+
+/* Looks like text, so a long list is easier to read. */
+.event-show,
+.event-list .event-star {
+  border-color: transparent;
+  background: none;
+}
+
+.event-show:hover:enabled,
+.event-star:hover:enabled {
+  background: var(--hover);
+}
+
+/* Still worth reading when they cannot be clicked: a report without a video and the star of a goal. */
+.highlights .event-show:disabled,
+.event-star[aria-pressed='true']:disabled {
+  opacity: 1;
 }
 
 .event-list .event-show {
@@ -123,10 +304,11 @@ textarea {
   overflow-wrap: anywhere;
 }
 
-.event-list [aria-current='true'] {
+.event-list .event-show[aria-current='true'] {
+  border-color: var(--accent);
+  background: var(--chosen);
+  color: var(--on-chosen);
   font-weight: 700;
-  outline: 2px solid;
-  outline-offset: -2px;
 }
 
 .event-note {
@@ -152,10 +334,11 @@ textarea {
 
 .match-list li {
   padding: 0.5rem 0;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-bottom: 1px solid var(--border);
 }
 
 .match-list a {
+  font-weight: 600;
   flex: 1 1 14rem;
   overflow-wrap: anywhere;
 }
@@ -164,7 +347,7 @@ textarea {
   width: 100%;
   min-height: 200px;
   aspect-ratio: 16 / 9;
-  background: #000;
+  background: var(--pitch-ink);
 }
 
 .video iframe {
@@ -194,7 +377,7 @@ textarea {
   width: 100%;
   max-height: 70vh;
   /* The goals are outside the grass, where white would disappear on a light page. */
-  background: #1b5e20;
+  background: var(--grass-edge);
 }
 
 .pitch-active {
@@ -202,40 +385,40 @@ textarea {
 }
 
 .pitch-grass {
-  fill: #2e7d32;
+  fill: var(--grass);
 }
 
 .pitch-lines {
   fill: none;
-  stroke: #fff;
+  stroke: var(--pitch-line);
   stroke-width: 0.25;
 }
 
 .pitch-spot {
-  fill: #fff;
+  fill: var(--pitch-line);
   stroke: none;
 }
 
 .pitch-marker {
-  fill: #ffeb3b;
-  stroke: #000;
+  fill: var(--mark);
+  stroke: var(--pitch-ink);
   stroke-width: 0.3;
 }
 
 .pitch-assist {
-  fill: #fff;
-  stroke: #000;
+  fill: var(--pitch-line);
+  stroke: var(--pitch-ink);
   stroke-width: 0.3;
 }
 
 .pitch-arrow {
-  fill: #fff;
-  stroke: #fff;
+  fill: var(--pitch-line);
+  stroke: var(--pitch-line);
   stroke-width: 0.4;
 }
 
 .pitch-shot-line {
-  stroke: #ffeb3b;
+  stroke: var(--mark);
   stroke-width: 0.35;
   stroke-dasharray: 1 0.7;
 }
@@ -249,30 +432,30 @@ textarea {
 }
 
 .goal-area {
-  fill: #2e7d32;
+  fill: var(--grass);
 }
 
 .goal-frame {
   fill: none;
-  stroke: #fff;
+  stroke: var(--pitch-line);
   stroke-width: 2;
 }
 
 .goal-third {
-  stroke: #fff;
+  stroke: var(--pitch-line);
   stroke-width: 0.5;
   stroke-dasharray: 2 2;
 }
 
 .goal-aim {
-  stroke: #ffeb3b;
+  stroke: var(--mark);
   stroke-width: 2.5;
   stroke-dasharray: 5 3;
 }
 
 .goal-ball {
-  fill: #ffeb3b;
-  stroke: #000;
+  fill: var(--mark);
+  stroke: var(--pitch-ink);
   stroke-width: 0.75;
 }
 
@@ -303,9 +486,10 @@ textarea {
 }
 
 .toggles [aria-pressed='true'] {
+  border-color: var(--accent);
+  background: var(--chosen);
+  color: var(--on-chosen);
   font-weight: 700;
-  outline: 2px solid;
-  outline-offset: -2px;
 }
 
 .time {
@@ -323,19 +507,22 @@ textarea {
 }
 
 .error {
-  color: light-dark(#b00020, #ff8a94);
+  color: var(--error);
 }
 
 .warning {
   padding: 0.5rem 0.75rem;
-  border-left: 4px solid light-dark(#b26a00, #ffb74d);
+  border-left: 4px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--warning-back);
 }
 
 .hint {
-  opacity: 0.75;
+  color: var(--muted);
 }
 
 .event-list .event-star {
+  color: var(--accent);
   font-size: 1.25rem;
 }
 
@@ -358,6 +545,7 @@ textarea {
 
 .checkbox input {
   width: 1.25rem;
+  accent-color: var(--accent);
 }
 
 .shot-filters {
@@ -368,13 +556,13 @@ textarea {
 }
 
 .pitch-zones line {
-  stroke: #fff;
+  stroke: var(--pitch-line);
   stroke-width: 0.12;
   stroke-dasharray: 0.4 0.6;
 }
 
 .pitch-zones text {
-  fill: #fff;
+  fill: var(--pitch-line);
   font-size: 1.8px;
   text-anchor: middle;
 }
@@ -388,7 +576,7 @@ textarea {
 }
 
 .report .group-start > * {
-  border-top: 2px solid color-mix(in srgb, currentColor 50%, transparent);
+  border-top: 2px solid var(--control-border);
 }
 
 /* The whole heading opens and closes the section, but it still looks like a heading. */
@@ -399,12 +587,23 @@ textarea {
   width: 100%;
   padding: 0.25rem 0;
   border: 0;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
   background: none;
   color: inherit;
   font-weight: inherit;
   text-align: left;
-  cursor: pointer;
+}
+
+.section-toggle:hover:enabled {
+  background: none;
+  color: var(--accent);
+}
+
+.report section > h3 {
+  margin: 0;
+}
+
+.report section > h3 + div {
+  margin-top: 0.75rem;
 }
 
 /* Drawn with borders, because a text arrow would be read out with the heading. */
@@ -447,8 +646,12 @@ textarea {
 .report th,
 .report td {
   padding: 0.25rem 0.5rem;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-bottom: 1px solid var(--border);
   text-align: center;
+}
+
+.report thead {
+  color: var(--muted);
 }
 
 .report tr > th:first-child {
@@ -456,7 +659,7 @@ textarea {
 }
 
 .report .team-start {
-  border-left: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-left: 1px solid var(--border);
 }
 
 .report tr > .team-start:first-child {
@@ -491,26 +694,26 @@ textarea {
 .legend-marker {
   width: 1.25rem;
   height: 1.25rem;
-  background: #2e7d32;
+  background: var(--grass);
 }
 
 .shot-goal,
 .shot-own-goal {
-  fill: #ffeb3b;
-  stroke: #000;
+  fill: var(--mark);
+  stroke: var(--pitch-ink);
   stroke-width: 0.3;
 }
 
 .shot-saved,
 .shot-blocked {
-  fill: #2e7d32;
-  stroke: #fff;
+  fill: var(--grass);
+  stroke: var(--pitch-line);
   stroke-width: 0.4;
 }
 
 .shot-missed {
   fill: none;
-  stroke: #fff;
+  stroke: var(--pitch-line);
   stroke-width: 0.5;
 }
 
@@ -526,7 +729,7 @@ textarea {
   align-items: center;
   gap: 0.25rem 1rem;
   padding: 0.25rem 0;
-  border-bottom: 1px solid color-mix(in srgb, currentColor 25%, transparent);
+  border-bottom: 1px solid var(--border);
 }
 
 .coach-notes {
@@ -549,10 +752,16 @@ textarea {
 }
 
 @media print {
-  :root {
+  /* Paper is always light, also when the coach has chosen the dark theme. */
+  :root,
+  :root[data-theme] {
     color-scheme: light;
     font-size: 8.5pt;
     line-height: 1.3;
+  }
+
+  body {
+    background: none;
   }
 
   main,
@@ -561,8 +770,15 @@ textarea {
     padding: 0;
   }
 
+  .card {
+    margin: 0.5rem 0 0;
+    padding: 0;
+    border: 0;
+    box-shadow: none;
+  }
+
   /* Only the report is meant for paper, and its own heading says what it is. */
-  main:has(.report) > h1,
+  .app-header,
   .no-print,
   .report .hint {
     display: none;
@@ -576,6 +792,10 @@ textarea {
   .report h3,
   .report p {
     margin: 0.5rem 0 0.25rem;
+  }
+
+  .report section > h3 + div {
+    margin-top: 0.25rem;
   }
 
   .report h3 {

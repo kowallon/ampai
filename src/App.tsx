@@ -6,6 +6,7 @@ import { MatchList } from './match/MatchList'
 import { MatchScreen } from './match/MatchScreen'
 import { canSaveMatches } from './match/matchStore'
 import { ReportScreen } from './match/ReportScreen'
+import { ThemeSwitch } from './ThemeSwitch'
 
 export function App() {
   const open = useOpenMatch()
@@ -25,7 +26,10 @@ export function App() {
 
   return (
     <main>
-      <h1>AmpAi</h1>
+      <header className="app-header">
+        <h1>AmpAi</h1>
+        <ThemeSwitch />
+      </header>
 
       {isStorageBlocked && (
         <p className="error" role="alert">

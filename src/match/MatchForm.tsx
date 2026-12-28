@@ -25,7 +25,7 @@ export function MatchForm({ match, onChange }: MatchFormProps) {
   const teamNames = useSavedTeamNames(match.id)
 
   return (
-    <form className="match-form" onSubmit={(event) => event.preventDefault()}>
+    <form className="card match-form" onSubmit={(event) => event.preventDefault()}>
       <div className="fields">
         <Field
           label="Data"

@@ -115,7 +115,7 @@ function Report({ match, onChange, children }: ReportProps) {
         {formatDate(match.date)}
         {match.competition && `, ${match.competition}`}
       </p>
-      <button className="no-print" type="button" onClick={() => window.print()}>
+      <button className="primary no-print" type="button" onClick={() => window.print()}>
         Drukuj lub zapisz jako PDF
       </button>
       <p className="hint no-print">PDF zawiera tylko rozwinięte sekcje.</p>

@@ -36,11 +36,13 @@ export function MatchList({ onCreate }: { onCreate: () => void }) {
   }
 
   return (
-    <section aria-labelledby="matches-heading">
-      <h2 id="matches-heading">Mecze</h2>
-      <button type="button" onClick={onCreate}>
-        Nowy mecz
-      </button>
+    <section className="card" aria-labelledby="matches-heading">
+      <div className="heading-row">
+        <h2 id="matches-heading">Mecze</h2>
+        <button type="button" className="primary" onClick={onCreate}>
+          Nowy mecz
+        </button>
+      </div>
 
       {problem && (
         <p className="error" role="alert">
@@ -60,7 +62,11 @@ export function MatchList({ onCreate }: { onCreate: () => void }) {
             {idToConfirm === match.id ? (
               <span className="confirm" role="group" aria-label="Potwierdzenie usunięcia">
                 Usunąć na stałe?
-                <button type="button" onClick={() => void handleDelete(match.id)}>
+                <button
+                  type="button"
+                  className="danger"
+                  onClick={() => void handleDelete(match.id)}
+                >
                   Tak, usuń
                 </button>
                 <button type="button" autoFocus onClick={() => setIdToConfirm(null)}>
@@ -70,6 +76,7 @@ export function MatchList({ onCreate }: { onCreate: () => void }) {
             ) : (
               <button
                 type="button"
+                className="danger"
                 aria-label={`Usuń: ${formatMatchTitle(match)}, ${formatDate(match.date)}`}
                 onClick={() => setIdToConfirm(match.id)}
               >

@@ -62,7 +62,7 @@ export function HalvesForm({ match, player, onChange }: HalvesFormProps) {
   )
 
   return (
-    <section className="match-form" aria-label="Połowy">
+    <section className="card match-form" aria-label="Połowy">
       <div className="fields">
         {renderHalf(1)}
         {renderHalf(2)}

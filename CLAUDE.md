@@ -36,7 +36,7 @@ Teraz trwa **etap 1**: wersja manualna, bez AI.
 ## Prywatność i YouTube
 
 - Repozytorium ma być publiczne. Commituj tylko to, co potrzebne do działania i zrozumienia kodu; nigdy `docs/`. Nie dodawaj do niego analiz trenerów, prawdziwych nazwisk, kluczy ani haseł. W testach używaj zmyślonych danych.
-- Nie zapisuj informacji o niepełnosprawności zawodników.
+- Nie zapisuj informacji o niepełnosprawności zawodników. Jedyny wyjątek: przy strzale można zapisać rękę bramkarza jako „lewa”, „prawa” albo „nie wiem”, bez jego nazwiska, numeru i opisu.
 - Nagrań z YouTube nie pobieraj. Odtwarzacza nie zasłaniaj i nie modyfikuj.
 
 ## Testy

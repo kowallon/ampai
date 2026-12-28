@@ -9,7 +9,7 @@ import { Field } from './Field'
 import { HalvesForm } from './HalvesForm'
 import { EventForm } from './EventForm'
 import { EventList } from './EventList'
-import { getScreenAssist, getScreenPosition } from './eventPlaces'
+import { getScreenAim, getScreenAssist, getScreenPosition } from './eventPlaces'
 import type { Match, MatchEvent } from './match'
 import { editEvent, removeEvent, toggleHighlighted, type EventDraft } from './matchEvents'
 import { reportAddress } from './matchAddress'
@@ -19,6 +19,7 @@ import { describeMatchTime, formatMatchTitle } from './matchLabels'
 import { getShownHalf } from './matchMinute'
 import { LoadMessage, SaveMessage } from './MatchStatus'
 import { Pitch } from './Pitch'
+import { getAim } from './shotAim'
 import { useSavedMatch, type UnsavedMatchRef } from './useSavedMatch'
 
 type MatchScreenProps = {
@@ -141,6 +142,13 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
             position={draft ? draft.position : shown ? getScreenPosition(match, shown) : null}
             assist={
               draft ? getAssistPosition(match, draft) : shown ? getScreenAssist(match, shown) : null
+            }
+            aim={
+              draft
+                ? getScreenAim(match, { ...draft, aim: getAim(draft) })
+                : shown?.type === 'shot'
+                  ? getScreenAim(match, shown)
+                  : null
             }
             onPick={draft && ((position) => setDraft(pickPlace(draft, position)))}
           />

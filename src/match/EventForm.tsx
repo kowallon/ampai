@@ -9,6 +9,7 @@ import {
   getPickTarget,
   needsAssist,
 } from './assists'
+import { Choices } from './Choices'
 import { findSimilarEvents, getLinkedIds, getLinkOptions, setDraftLink } from './eventHints'
 import { TextField } from './Field'
 import type { Match, MatchEvent } from './match'
@@ -37,7 +38,10 @@ import {
   SET_PIECE_KIND_LABELS,
   SET_PIECE_RESULT_LABELS,
   SHOT_RESULT_LABELS,
+  toOptions,
 } from './matchLabels'
+import { needsAim } from './shotAim'
+import { ShotAimFields } from './ShotAimFields'
 import { useKeyShortcuts } from './useKeyShortcuts'
 
 const EVENT_KEYS = { s: 'shot', f: 'set-piece', t: 'dangerous-loss' } as const
@@ -184,6 +188,7 @@ export function EventForm({
           <Hints match={match} draft={draft} onDraft={onDraft} />
           {/* After the hints, because a linked set piece changes what is suggested here. */}
           {needsAssist(draft) && <AssistFields match={match} draft={draft} onDraft={onDraft} />}
+          {needsAim(draft) && <ShotAimFields match={match} draft={draft} onDraft={onDraft} />}
           {draft.original && <EditFields draft={draft} player={player} onDraft={onDraft} />}
           {draftProblem && (
             <p className="error" role="alert">
@@ -398,38 +403,6 @@ function Hints({ match, draft, onDraft }: DraftFieldsProps) {
   )
 }
 
-type ChoicesProps<Value> = {
-  label: string
-  options: [value: Value, label: string][]
-  chosen: Value | null
-  onChoose: (value: Value) => void
-}
-
-function Choices<Value extends string | number>({
-  label,
-  options,
-  chosen,
-  onChoose,
-}: ChoicesProps<Value>) {
-  return (
-    <div>
-      <div>{label}</div>
-      <div className="toggles" role="group" aria-label={label}>
-        {options.map(([value, text]) => (
-          <button
-            key={value}
-            type="button"
-            aria-pressed={chosen === value}
-            onClick={() => onChoose(value)}
-          >
-            {text}
-          </button>
-        ))}
-      </div>
-    </div>
-  )
-}
-
 /** Says what the next click on the pitch will do. */
 function describePick(match: Match, draft: EventDraft): string {
   if (getPickTarget(draft) === 'event') {
@@ -446,8 +419,4 @@ function toPlayerOptions(numbers: number[]): [number | 'unknown', string][] {
     ...numbers.map((number): [number, string] => [number, String(number)]),
     ['unknown', 'Nieznany'],
   ]
-}
-
-function toOptions<Value extends string>(labels: Record<Value, string>): [Value, string][] {
-  return Object.entries(labels) as [Value, string][]
 }

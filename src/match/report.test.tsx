@@ -30,6 +30,8 @@ const goal: Shot = {
   result: 'goal',
   setPieceId: null,
   assist: { kind: 'pass', playerNumber: 10, position: { x: 60, y: 70 } },
+  aim: null,
+  goalkeeperHand: null,
 }
 const secondHalfShot: Shot = {
   ...goal,
@@ -178,4 +180,105 @@ test('raport nieistniejącego meczu daje komunikat', async () => {
   render(<App />)
 
   expect(await screen.findByRole('alert')).toHaveTextContent('Tego meczu nie ma')
+})
+
+const map = (team: string) => screen.queryByRole('img', { name: new RegExp(`^Mapa strzałów, ${team}`) })
+const filter = (group: string, name: string) =>
+  fireEvent.click(within(screen.getByRole('group', { name: group })).getByRole('button', { name }))
+const rivalGoal: Shot = {
+  ...goal,
+  id: 'gol-rywala',
+  seconds: 900,
+  team: 'away',
+  playerNumber: 9,
+  assist: { kind: 'none' },
+}
+
+test('kierunek strzałów i linie na mapie pochodzą z zapisanego celu', async () => {
+  await open({ events: [{ ...goal, aim: 0, goalkeeperHand: 'right' }, secondHalfShot, loss] })
+
+  expect(row('Kierunek strzałów', 'Z boku, krótki słupek')).toBe('Z boku, krótki słupek111')
+  expect(row('Kierunek strzałów', 'W stronę ręki')).toBe('W stronę ręki111')
+  expect(region('Kierunek strzałów').getByText(/celu: 1, bez celu lub ręki bramkarza: 1\./)).toBeInTheDocument()
+  // The goal is at the left post: 2.5 m above the middle of the right line.
+  const line = map('Czerwoni')!.querySelector('.pitch-shot-line')
+  expect(['x1', 'y1', 'x2', 'y2'].map((name) => line?.getAttribute(name))).toEqual(['54', '8', '60', '17.5'])
+})
+
+test('linie stref są w jednej trzeciej boiska o wymiarach z meczu', async () => {
+  await open({ pitch: { lengthMeters: 54, widthMeters: 36 } })
+  const lines = [...map('Czerwoni')!.querySelectorAll('.pitch-zones line')]
+  const at = (name: string) => lines.map((line) => Number(line.getAttribute(name)).toFixed(3))
+
+  expect(at('x1')).toEqual(['18.000', '0.000', '36.000', '0.000'])
+  expect(at('y1')).toEqual(['0.000', '12.000', '0.000', '24.000'])
+})
+
+test('filtry zmieniają mapę z legendą, a nie tabele, i da się je cofnąć', async () => {
+  await open()
+  filter('Wynik strzału', 'Gole')
+  expect(map('Czerwoni')).toHaveAccessibleName('Mapa strzałów, Czerwoni: Gol: 1')
+  expect(region('Mapa strzałów').getAllByRole('listitem').map((item) => item.textContent)).toEqual(['Gol: 1'])
+  expect(row('Porównanie drużyn', 'Strzały 1')).toBe('Strzały112000')
+
+  filter('Strefa: szerokość boiska', 'Prawa strona')
+  const status = region('Mapa strzałów').getByRole('status')
+  expect(status).toHaveTextContent(
+    'Widok mapy: wynik: Gole, szerokość boiska: Prawa strona. Pokazane: 0 z 2.',
+  )
+  // The description of the view must stay on paper.
+  expect(status.closest('.no-print, .hint')).toBeNull()
+  expect(screen.getAllByText('Brak strzałów w tym widoku.')).toHaveLength(2)
+
+  fireEvent.click(screen.getByRole('button', { name: 'Pokaż wszystkie' }))
+  expect(map('Czerwoni')).toHaveAccessibleName('Mapa strzałów, Czerwoni: Gol: 1, Obroniony: 1')
+  expect(region('Mapa strzałów').queryByRole('status')).not.toBeInTheDocument()
+})
+
+test('kliknięcie strzału na mapie lub liście pokazuje tylko ten strzał i przewija film', async () => {
+  await open()
+  await waitFor(() => expect(FakePlayer.last.destroyed).toBe(false))
+  FakePlayer.last.ready()
+  fireEvent.click(map('Czerwoni')!.querySelector('.shot')!)
+  expect(FakePlayer.last.seeks).toEqual([2100])
+  expect(map('Czerwoni')).toHaveAccessibleName('Mapa strzałów, Czerwoni: Obroniony: 1')
+  expect(region('Mapa strzałów').getByRole('status')).toHaveTextContent('jeden strzał, 2. połowa')
+
+  fireEvent.click(region('Najważniejsze akcje').getByRole('button', { name: /Gol/ }))
+  expect(FakePlayer.last.seeks).toEqual([2100, 600])
+  expect(map('Czerwoni')).toHaveAccessibleName('Mapa strzałów, Czerwoni: Gol: 1')
+
+  // A filter starts again from all shots.
+  filter('Wynik strzału', 'Celne')
+  expect(map('Czerwoni')).toHaveAccessibleName('Mapa strzałów, Czerwoni: Gol: 1, Obroniony: 1')
+})
+
+test('„Ukryj dane rywala” usuwa go z raportu, gdy własna drużyna to goście', async () => {
+  await open({
+    ownTeam: 'away',
+    score: { home: 2, away: 1 },
+    events: [{ ...goal, assist: null }, secondHalfShot, loss, rivalGoal],
+  })
+  // The own team is first: Niebiescy have one goal in the first half.
+  expect(row('Porównanie drużyn', 'Gole')).toBe('Gole101101')
+  expect(screen.getAllByRole('note')).toHaveLength(2)
+  const hide = screen.getByRole('checkbox', { name: 'Ukryj dane rywala (Czerwoni)' })
+  expect(hide).not.toBeChecked()
+  fireEvent.click(hide)
+
+  expect(map('Czerwoni')).not.toBeInTheDocument()
+  expect(map('Niebiescy')).toBeInTheDocument()
+  expect(row('Porównanie drużyn', 'Gole')).toBe('Gole101')
+  expect(row('Stałe fragmenty', 'Rożny')).toBe('Rożny000')
+  expect(region('Najważniejsze akcje').getAllByRole('listitem')).toHaveLength(1)
+  // The rival is only in the title, in the score warning and next to the checkbox.
+  const visible = document.querySelector('.report')!.cloneNode(true) as Element
+  visible.querySelectorAll('h2, .no-print').forEach((element) => element.remove())
+  expect(visible).not.toHaveTextContent('Czerwoni')
+  const [warning, ...others] = screen.getAllByRole('note')
+  expect(warning).toHaveTextContent('Zapisane gole (1:1) nie zgadzają się z wynikiem meczu (2:1)')
+  expect(others).toEqual([])
+
+  fireEvent.click(hide)
+  expect(map('Czerwoni')).toBeInTheDocument()
 })

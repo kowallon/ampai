@@ -290,3 +290,44 @@ test('samobój poprawiony na gola wymaga strzelca i asysty', async () => {
 
   expect(form().getByRole('alert')).toHaveTextContent('Brakuje: zawodnik, asysta.')
 })
+
+const HAND = 'Ręka bramkarza, jego lewa lub prawa (nieobowiązkowe)'
+const goalDrawing = () => form().queryByRole('img', { name: /^Bramka/ })
+const pitchLines = () => document.querySelectorAll('.pitch-shot-line')
+
+test('cel i ręka bramkarza zapisują się, a linia jest na boisku także po wyborze z listy', async () => {
+  await open()
+  press('s')
+  expect(goalDrawing()).not.toBeInTheDocument()
+  clickPitch(90, 20)
+  choose('Kto strzela?', 'Gospodarze')
+  choose('Zawodnik', '7')
+  choose('Wynik', 'Obroniony')
+  expect(pitchLines()).toHaveLength(0)
+  // The drawing is 100 pixels wide for 220% of the goal, so its middle is the middle of the goal.
+  fireEvent.click(goalDrawing()!, { clientX: 50 })
+  choose(HAND, 'Prawa')
+  expect(pitchLines()).toHaveLength(1)
+  save()
+
+  await waitFor(async () =>
+    expect(await savedEvents()).toMatchObject([{ aim: 50, goalkeeperHand: 'right' }]),
+  )
+  expect(pitchLines()).toHaveLength(0)
+  fireEvent.click(screen.getByRole('button', { name: /^10:00 · Strzał/ }))
+  expect(pitchLines()).toHaveLength(1)
+})
+
+test('cel można usunąć, a zablokowany strzał o niego nie pyta', async () => {
+  await open()
+  press('s')
+  choose('Wynik', 'Niecelny')
+  fireEvent.click(goalDrawing()!, { clientX: 0 })
+  expect(goalDrawing()).toHaveAccessibleName(/cel zaznaczony/)
+  fireEvent.click(form().getByRole('button', { name: 'Usuń cel strzału' }))
+  expect(goalDrawing()).toHaveAccessibleName(/cel niezaznaczony/)
+
+  choose('Wynik', 'Zablokowany')
+  expect(goalDrawing()).not.toBeInTheDocument()
+  expect(form().queryByRole('group', { name: HAND })).not.toBeInTheDocument()
+})

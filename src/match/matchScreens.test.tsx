@@ -89,6 +89,23 @@ test('po odświeżeniu wracają ten sam mecz i wszystkie dane', async () => {
   expect(screen.getByLabelText('Szerokość boiska (m)')).toHaveValue('38')
 })
 
+test('własną drużyną są gospodarze, a wybór gości zostaje po odświeżeniu', async () => {
+  await openNewMatch()
+  const ownTeam = (name: string) =>
+    within(screen.getByRole('group', { name: 'Moja drużyna' })).getByRole('button', { name })
+  expect(ownTeam('Gospodarze')).toHaveAttribute('aria-pressed', 'true')
+
+  type(team('Goście').getByLabelText('Nazwa drużyny'), 'Niebiescy')
+  fireEvent.click(ownTeam('Niebiescy'))
+  await screen.findByText('Zapisano')
+  expect((await savedMatch()).ownTeam).toBe('away')
+  refresh()
+
+  await screen.findByRole('group', { name: 'Moja drużyna' })
+  expect(ownTeam('Niebiescy')).toHaveAttribute('aria-pressed', 'true')
+  expect(ownTeam('Gospodarze')).toHaveAttribute('aria-pressed', 'false')
+})
+
 test('błędna liczba zostaje w polu, a w bazie jest ostatnia poprawna', async () => {
   await openNewMatch()
   const halfMinutes = screen.getByLabelText('Długość połowy (min)')

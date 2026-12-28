@@ -61,6 +61,8 @@ test('pełny strzał ma wszystkie pola zdarzenia', () => {
     result: 'saved',
     setPieceId: null,
     assist: null,
+    aim: null,
+    goalkeeperHand: null,
     note: '',
     source: 'human',
     approved: true,
@@ -174,6 +176,8 @@ const savedEvents: MatchEvent[] = [
     result: 'goal',
     setPieceId: 'rozny',
     assist: { kind: 'pass', playerNumber: 5, position: { x: 95, y: 10 } },
+    aim: 15,
+    goalkeeperHand: 'right',
     note: 'dobitka',
     source: 'ai',
     approved: false,
@@ -224,6 +228,8 @@ test('po poprawieniu czasu na drugą połowę miejsce zostaje tam, gdzie było n
   expect(draft.assistPosition).toEqual({ x: 5, y: 90 })
   expect(changed).toMatchObject({
     id: 'strzal',
+    aim: 15,
+    goalkeeperHand: 'right',
     seconds: 2100,
     position: { x: 20, y: 70 },
     assist: { position: { x: 5, y: 90 } },

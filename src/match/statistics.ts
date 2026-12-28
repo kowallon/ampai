@@ -1,11 +1,15 @@
 import type { Match, MatchEvent, PitchPosition, SetPiece, Shot, TeamSide } from './match'
 import { isGoal } from './matchEvents'
 import { getMatchMinute } from './matchMinute'
+import { canHaveAim, getHandSide, getPostSide, type HandSide, type PostSide } from './shotAim'
 
 export const ZONES = ['defence', 'middle', 'attack'] as const
 export const LANES = ['left', 'center', 'right'] as const
 export type Zone = (typeof ZONES)[number]
 export type Lane = (typeof LANES)[number]
+
+/** Where the pitch is divided, in percent of its length and of its width. */
+export const SECTOR_BORDERS = [100 / 3, 200 / 3] as const
 
 export type SetPieceStats = {
   count: number
@@ -33,6 +37,18 @@ export type AssistStats = {
   unfilled: number
 }
 
+export type ShotCount = { shots: number; onTarget: number; goals: number }
+
+/** Only shots that reached the goal line: goals, saved and missed ones. */
+export type DirectionStats = {
+  posts: Record<PostSide, ShotCount>
+  hands: Record<HandSide, ShotCount>
+  /** Shots that are not in posts, because their aim is not filled in. */
+  withoutAim: number
+  /** Shots that are not in hands, because the aim or the hand is not known. */
+  withoutHand: number
+}
+
 export type TeamStats = {
   /** Includes own goals of the other team. */
   goals: number
@@ -45,13 +61,16 @@ export type TeamStats = {
   /** Only players with at least one event; the unknown one is last. */
   players: PlayerStats[]
   assists: AssistStats
+  directions: DirectionStats
 }
 
 export type PeriodStats = Record<TeamSide, TeamStats>
 export type MatchStats = { total: PeriodStats; halves: [first: PeriodStats, second: PeriodStats] }
 
 /** All numbers of one match. It knows nothing about the screen, so many matches can be compared. */
-export function calculateStats(match: Pick<Match, 'events' | 'halves' | 'halfMinutes'>): MatchStats {
+export function calculateStats(
+  match: Pick<Match, 'events' | 'halves' | 'halfMinutes' | 'pitch'>,
+): MatchStats {
   // Looked for in the whole match, so a set piece keeps its goal in every period.
   const scoredFrom = new Set(
     match.events.flatMap((event) =>
@@ -59,8 +78,8 @@ export function calculateStats(match: Pick<Match, 'events' | 'halves' | 'halfMin
     ),
   )
   const calculate = (events: MatchEvent[]): PeriodStats => ({
-    home: calculateTeam(events.filter(({ team }) => team === 'home'), scoredFrom),
-    away: calculateTeam(events.filter(({ team }) => team === 'away'), scoredFrom),
+    home: calculateTeam(events.filter(({ team }) => team === 'home'), scoredFrom, match.pitch),
+    away: calculateTeam(events.filter(({ team }) => team === 'away'), scoredFrom, match.pitch),
   })
   const inHalf = (half: 1 | 2) =>
     match.events.filter(({ seconds }) => getMatchMinute(match, seconds)?.half === half)
@@ -75,10 +94,19 @@ export function getSector({ x, y }: PitchPosition): { zone: Zone; lane: Lane } {
 }
 
 function getThird(percent: number): number {
-  return Math.min(2, Math.floor((percent * 3) / 100))
+  return SECTOR_BORDERS.filter((border) => percent >= border).length
 }
 
-function calculateTeam(events: MatchEvent[], scoredFrom: Set<string>): TeamStats {
+/** A blocked shot is not on target, and an own goal is not a shot. */
+export function isOnTarget({ result }: Shot): boolean {
+  return result === 'goal' || result === 'saved'
+}
+
+function calculateTeam(
+  events: MatchEvent[],
+  scoredFrom: Set<string>,
+  pitch: Match['pitch'],
+): TeamStats {
   const goals = events.filter(isGoal)
   // Nobody in this team took a shot when the other one scored an own goal.
   const shots = events.filter(
@@ -98,7 +126,7 @@ function calculateTeam(events: MatchEvent[], scoredFrom: Set<string>): TeamStats
     goals: goals.length,
     ownGoalsOfOpponent: goals.length - shots.filter(isGoal).length,
     shots: shots.length,
-    shotsOnTarget: shots.filter(({ result }) => result === 'goal' || result === 'saved').length,
+    shotsOnTarget: shots.filter(isOnTarget).length,
     dangerousLosses: events.filter(({ type }) => type === 'dangerous-loss').length,
     setPieces: {
       'free-kick': countSetPieces('free-kick'),
@@ -108,6 +136,32 @@ function calculateTeam(events: MatchEvent[], scoredFrom: Set<string>): TeamStats
     },
     players: calculatePlayers(events),
     assists: calculateAssists(shots),
+    directions: calculateDirections(shots, pitch),
+  }
+}
+
+function calculateDirections(allShots: Shot[], pitch: Match['pitch']): DirectionStats {
+  const shots = allShots.filter(({ result }) => canHaveAim(result))
+  const countShots = (counted: Shot[]): ShotCount => ({
+    shots: counted.length,
+    onTarget: counted.filter(isOnTarget).length,
+    goals: counted.filter(isGoal).length,
+  })
+  const toPost = (side: PostSide) =>
+    countShots(shots.filter((shot) => getPostSide(shot, pitch) === side))
+  const toHand = (side: HandSide) =>
+    countShots(shots.filter((shot) => getHandSide(shot) === side))
+
+  return {
+    posts: {
+      near: toPost('near'),
+      far: toPost('far'),
+      center: toPost('center'),
+      front: toPost('front'),
+    },
+    hands: { hand: toHand('hand'), 'no-hand': toHand('no-hand'), center: toHand('center') },
+    withoutAim: shots.filter((shot) => getPostSide(shot, pitch) === null).length,
+    withoutHand: shots.filter((shot) => getHandSide(shot) === null).length,
   }
 }
 

@@ -32,7 +32,7 @@ function shot(
   playerNumber: number | null,
   changes: Partial<Shot> = {},
 ): Shot {
-  return { ...base, id, type: 'shot', team, seconds, result, playerNumber, setPieceId: null, assist: null, ...changes }
+  return { ...base, id, type: 'shot', team, seconds, result, playerNumber, setPieceId: null, assist: null, aim: null, goalkeeperHand: null, ...changes }
 }
 
 function setPiece(
@@ -176,4 +176,47 @@ test('kierunek ataku w drugiej połowie nie zmienia liczb', () => {
 
   expect(calculateStats(turned).halves[0]).toEqual(calculateStats(match).halves[0])
   expect(calculateStats(turned).total.home.goals).toBe(3)
+})
+
+const count = (shots: number, onTarget: number, goals: number) => ({ shots, onTarget, goals })
+
+test('kierunek strzałów zgadza się z ręcznym liczeniem', () => {
+  const left = { x: 85, y: 20 }
+  const right = { x: 85, y: 80 }
+  const { total, halves } = calculateStats(
+    testMatch([
+      // From the left wing: near post past the right hand, far post on the other side.
+      shot('a', 'home', FIRST, 'goal', 7, { position: left, aim: 10, goalkeeperHand: 'right' }),
+      shot('b', 'home', FIRST + 40, 'missed', 7, { position: left, aim: 120, goalkeeperHand: 'right' }),
+      // From the right wing: the same places are the far and the near post.
+      shot('c', 'home', FIRST + 80, 'saved', 7, { position: right, aim: 10, goalkeeperHand: 'left' }),
+      shot('d', 'home', SECOND, 'goal', 7, { position: right, aim: 90, goalkeeperHand: 'left' }),
+      shot('e', 'home', SECOND + 40, 'saved', 7, { position: right, aim: 50, goalkeeperHand: 'left' }),
+      // From the front, with an unknown hand.
+      shot('f', 'home', SECOND + 80, 'saved', 7, { aim: 5, goalkeeperHand: 'unknown' }),
+      shot('g', 'home', SECOND + 120, 'missed', 7),
+      shot('h', 'home', SECOND + 160, 'blocked', 7),
+      shot('i', 'home', SECOND + 200, 'own-goal', null),
+      shot('j', 'away', SECOND + 240, 'goal', 9, { position: left, aim: 10, goalkeeperHand: 'left' }),
+    ]),
+  )
+
+  expect(total.home.directions).toEqual({
+    posts: { near: count(2, 2, 2), far: count(2, 1, 0), center: count(1, 1, 0), front: count(1, 1, 0) },
+    hands: { hand: count(2, 2, 2), 'no-hand': count(2, 1, 0), center: count(1, 1, 0) },
+    withoutAim: 1,
+    withoutHand: 2,
+  })
+  expect(halves[0].home.directions.posts.near).toEqual(count(1, 1, 1))
+  expect(total.away.directions.posts.near).toEqual(count(1, 1, 1))
+  expect(total.away.directions.hands['no-hand']).toEqual(count(1, 1, 1))
+})
+
+test('szerokość boiska przesuwa granicę strzału na wprost', () => {
+  const match = testMatch([shot('a', 'home', FIRST, 'saved', 7, { position: { x: 85, y: 42 }, aim: 10 })])
+  const narrow = { ...match, pitch: { lengthMeters: 55, widthMeters: 25 } }
+
+  // 42% is 3.2 m from the middle of a 40 m wide pitch and 2 m from the middle of a 25 m wide one.
+  expect(calculateStats(match).total.home.directions.posts.near.shots).toBe(1)
+  expect(calculateStats(narrow).total.home.directions.posts.front.shots).toBe(1)
 })

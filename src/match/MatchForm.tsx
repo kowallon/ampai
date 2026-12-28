@@ -1,4 +1,5 @@
 import { useEffect, useState } from 'react'
+import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
 import { Field } from './Field'
 import type { Match, Team, TeamSide } from './match'
 import {
@@ -11,7 +12,7 @@ import {
   parsePlayers,
   parseText,
 } from './matchFields'
-import { TEAM_LABELS } from './matchLabels'
+import { getTeamName, TEAM_LABELS } from './matchLabels'
 import { listMatches } from './matchStore'
 import { getTeamNames } from './teamNames'
 
@@ -46,6 +47,7 @@ export function MatchForm({ match, onChange }: MatchFormProps) {
         <TeamFields side="home" match={match} teamNames={teamNames} onChange={onChange} />
         <TeamFields side="away" match={match} teamNames={teamNames} onChange={onChange} />
       </div>
+      <OwnTeamField match={match} onChange={onChange} />
 
       <div className="fields">
         <Field
@@ -97,6 +99,31 @@ function useSavedTeamNames(currentId: string): string[] {
   }, [currentId])
 
   return names
+}
+
+function OwnTeamField({ match, onChange }: MatchFormProps) {
+  const sides: TeamSide[] = ['home', 'away']
+
+  return (
+    <div>
+      <div>Moja drużyna</div>
+      <div className="toggles" role="group" aria-label="Moja drużyna">
+        {sides.map((side) => (
+          <button
+            key={side}
+            type="button"
+            aria-pressed={match.ownTeam === side}
+            onClick={(event) => {
+              onChange((current) => ({ ...current, ownTeam: side }))
+              releaseFocusAfterMouseClick(event)
+            }}
+          >
+            {getTeamName(match, side)}
+          </button>
+        ))}
+      </div>
+    </div>
+  )
 }
 
 type TeamFieldsProps = MatchFormProps & { side: TeamSide; teamNames: string[] }

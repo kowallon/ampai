@@ -1,7 +1,7 @@
 import type { MouseEvent } from 'react'
 import type { Match, PitchPosition } from './match'
 import { getTeamName } from './matchLabels'
-import { Arrow, PitchDrawing } from './PitchDrawing'
+import { Arrow, PitchDrawing, ShotLine } from './PitchDrawing'
 import { toMeters, toPitchPosition } from './pitchPosition'
 
 const MARKER_RADIUS = 1
@@ -13,11 +13,13 @@ type PitchProps = {
   position: PitchPosition | null
   /** The place of the pass before a goal, also as seen on the screen. */
   assist?: PitchPosition | null
+  /** Where the shot crossed the goal line, also as seen on the screen. */
+  aim?: PitchPosition | null
   /** Null when there is no event to mark, so a click does nothing. */
   onPick: ((position: PitchPosition) => void) | null
 }
 
-export function Pitch({ match, half, position, assist = null, onPick }: PitchProps) {
+export function Pitch({ match, half, position, assist = null, aim = null, onPick }: PitchProps) {
   const homeName = getTeamName(match, 'home')
   const awayName = getTeamName(match, 'away')
   const [attacksRight, attacksLeft] =
@@ -45,6 +47,7 @@ export function Pitch({ match, half, position, assist = null, onPick }: PitchPro
         label={`${half}. połowa: ${attacksRight} w prawo, ${attacksLeft} w lewo`}
         onClick={pick}
       >
+        {marker && aim && <ShotLine from={marker} to={toMeters(aim, match.pitch)} />}
         {marker && assistMarker && (
           <Arrow from={assistMarker} to={marker} markerRadius={MARKER_RADIUS} />
         )}

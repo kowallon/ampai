@@ -1,8 +1,8 @@
 import type { MouseEventHandler, ReactNode } from 'react'
 import type { Match } from './match'
+import { GOAL_WIDTH } from './shotAim'
 
 // Markings from the WAFF laws, in meters. They are the same on every pitch, unlike its size.
-const GOAL_WIDTH = 5
 const GOAL_AREA_WIDTH = 10
 const GOAL_AREA_DEPTH = 8
 const PENALTY_MARK_DISTANCE = 8
@@ -20,20 +20,29 @@ type PitchDrawingProps = {
   /** Read out instead of the drawing. */
   label: string
   className?: string
+  /** Space on the left, in meters, when something is written there. */
+  leftMargin?: number
   onClick?: MouseEventHandler<SVGSVGElement>
   /** Markers, in meters from the top left corner. */
   children: ReactNode
 }
 
 /** An empty pitch with its lines, the same for recording events and for the report. */
-export function PitchDrawing({ size, label, className, onClick, children }: PitchDrawingProps) {
+export function PitchDrawing({
+  size,
+  label,
+  className,
+  leftMargin = MARGIN,
+  onClick,
+  children,
+}: PitchDrawingProps) {
   const { lengthMeters: length, widthMeters: width } = size
 
   return (
     // One unit of the viewBox is one meter; the browser scales the whole drawing.
     <svg
       className={className ? `pitch ${className}` : 'pitch'}
-      viewBox={`${-MARGIN} ${-MARGIN} ${length + 2 * MARGIN} ${width + 2 * MARGIN}`}
+      viewBox={`${-leftMargin} ${-MARGIN} ${leftMargin + length + MARGIN} ${width + 2 * MARGIN}`}
       role="img"
       aria-label={label}
       onClick={onClick}
@@ -71,6 +80,11 @@ export function Arrow({ from, to, markerRadius }: { from: Point; to: Point; mark
       <path d={`M ${tip} 0 L ${neck} -0.8 L ${neck} 0.8 Z`} />
     </g>
   )
+}
+
+/** From the shot to the goal line. Dashed and without a head, so it is not mistaken for an assist. */
+export function ShotLine({ from, to }: { from: Point; to: Point }) {
+  return <line className="pitch-shot-line" x1={from.x} y1={from.y} x2={to.x} y2={to.y} />
 }
 
 /** The goal, goal area, penalty mark and corners of the left end. The right end is the same, turned. */

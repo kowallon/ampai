@@ -1,7 +1,7 @@
 import type { VideoLink } from '../player/youtubeLink'
 
 /** Increase when the shape of Match changes, and convert older matches in matchUpgrade.ts. */
-export const MATCH_FORMAT_VERSION = 4
+export const MATCH_FORMAT_VERSION = 5
 
 export type TeamSide = 'home' | 'away'
 
@@ -71,6 +71,14 @@ export type Shot = EventBase & {
   setPieceId: string | null
   /** Null means "not filled in": the shot is not a goal, or it was saved before assists existed. */
   assist: Assist | null
+  /**
+   * Where the ball crossed the goal line, in percent of the goal width as the shooter sees it:
+   * 0 is the left post, 100 the right one, and a missed shot can be outside them.
+   * It does not depend on the direction of attack, so it never turns. Null means "not filled in".
+   */
+  aim: number | null
+  /** "Unknown" is the coach's answer; null means "not filled in". No other data about the goalkeeper. */
+  goalkeeperHand: 'left' | 'right' | 'unknown' | null
 }
 
 export type SetPiece = EventBase & {
@@ -96,6 +104,8 @@ export type Match = {
   date: string
   competition: string
   teams: Record<TeamSide, Team>
+  /** The team that the coach works with. */
+  ownTeam: TeamSide
   score: Record<TeamSide, number | null>
   halfMinutes: number
   pitch: { lengthMeters: number; widthMeters: number }
@@ -117,6 +127,7 @@ export function createMatch(id: string, date: string): Match {
       home: { name: '', players: [] },
       away: { name: '', players: [] },
     },
+    ownTeam: 'home',
     score: { home: null, away: null },
     halfMinutes: 20,
     pitch: { lengthMeters: 60, widthMeters: 40 },

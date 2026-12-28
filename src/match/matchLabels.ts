@@ -1,6 +1,9 @@
 import type { Assist, DangerousLoss, Match, MatchEvent, SetPiece, Shot, TeamSide } from './match'
 import { formatTime } from '../player/time'
 import { formatMatchMinute, getMatchMinute } from './matchMinute'
+import type { HandSide, PostSide } from './shotAim'
+import type { ShotFilter } from './shotFilter'
+import type { Lane, Zone } from './statistics'
 
 export const TEAM_LABELS: Record<TeamSide, string> = { home: 'Gospodarze', away: 'Goście' }
 
@@ -16,6 +19,44 @@ export const SHOT_RESULT_LABELS: Record<Shot['result'], string> = {
   missed: 'Niecelny',
   blocked: 'Zablokowany',
   'own-goal': 'Samobój rywala',
+}
+
+export const GOALKEEPER_HAND_LABELS: Record<NonNullable<Shot['goalkeeperHand']>, string> = {
+  left: 'Lewa',
+  right: 'Prawa',
+  unknown: 'Nie wiem',
+}
+
+export const POST_SIDE_LABELS: Record<PostSide, string> = {
+  near: 'Z boku, krótki słupek',
+  far: 'Z boku, długi słupek',
+  center: 'Z boku, środek bramki',
+  front: 'Na wprost bramki',
+}
+
+export const HAND_SIDE_LABELS: Record<HandSide, string> = {
+  hand: 'W stronę ręki',
+  'no-hand': 'W stronę bez ręki',
+  center: 'W środek bramki',
+}
+
+export const SHOT_FILTER_LABELS: Record<ShotFilter['result'], string> = {
+  all: 'Wszystkie',
+  'on-target': 'Celne',
+  missed: 'Niecelne',
+  goal: 'Gole',
+}
+
+export const ZONE_LABELS: Record<Zone, string> = {
+  defence: 'Obrona',
+  middle: 'Środek',
+  attack: 'Atak',
+}
+
+export const LANE_LABELS: Record<Lane, string> = {
+  left: 'Lewa strona',
+  center: 'Środek',
+  right: 'Prawa strona',
 }
 
 export const ASSIST_LABELS: Record<Assist['kind'], string> = {
@@ -40,6 +81,11 @@ export const LOSS_RESULT_LABELS: Record<DangerousLoss['result'], string> = {
   nothing: 'Bez skutku',
   shot: 'Strzał rywala',
   goal: 'Gol rywala',
+}
+
+/** Labels as options for Choices, in the order in which they are written here. */
+export function toOptions<Value extends string>(labels: Record<Value, string>): [Value, string][] {
+  return Object.entries(labels) as [Value, string][]
 }
 
 export function getTeamName({ teams }: Pick<Match, 'teams'>, side: TeamSide): string {

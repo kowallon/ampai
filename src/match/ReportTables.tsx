@@ -1,8 +1,21 @@
 import type { Match, SetPiece, TeamSide } from './match'
-import { getTeamName, SET_PIECE_KIND_LABELS } from './matchLabels'
-import { LANES, ZONES, type Lane, type MatchStats, type TeamStats, type Zone } from './statistics'
+import {
+  getTeamName,
+  HAND_SIDE_LABELS,
+  LANE_LABELS,
+  POST_SIDE_LABELS,
+  SET_PIECE_KIND_LABELS,
+  ZONE_LABELS,
+} from './matchLabels'
+import { HAND_SIDES, POST_SIDES } from './shotAim'
+import { LANES, ZONES, type MatchStats, type ShotCount, type TeamStats } from './statistics'
 
-type TableProps = { match: Match; stats: MatchStats }
+type TableProps = {
+  match: Match
+  stats: MatchStats
+  /** The teams to show, in this order. */
+  sides: TeamSide[]
+}
 
 const COMPARED: [label: string, field: 'goals' | 'shots' | 'shotsOnTarget' | 'dangerousLosses'][] = [
   ['Gole', 'goals'],
@@ -11,11 +24,12 @@ const COMPARED: [label: string, field: 'goals' | 'shots' | 'shotsOnTarget' | 'da
   ['Groźne straty', 'dangerousLosses'],
 ]
 
-export function ComparisonTable({ match, stats }: TableProps) {
+export function ComparisonTable({ match, stats, sides }: TableProps) {
   const [first, second] = stats.halves
   return (
     <TeamsTable
       match={match}
+      sides={sides}
       corner="Porównanie"
       columns={['1. poł.', '2. poł.', 'Razem']}
       rows={COMPARED.map(([label, field]) => [
@@ -26,11 +40,12 @@ export function ComparisonTable({ match, stats }: TableProps) {
   )
 }
 
-export function SetPiecesTable({ match, stats }: TableProps) {
+export function SetPiecesTable({ match, stats, sides }: TableProps) {
   const kinds = Object.entries(SET_PIECE_KIND_LABELS) as [SetPiece['kind'], string][]
   return (
     <TeamsTable
       match={match}
+      sides={sides}
       corner="Rodzaj"
       columns={['Liczba', 'Strzał', 'Gol']}
       rows={kinds.map(([kind, label]) => [
@@ -46,14 +61,14 @@ export function SetPiecesTable({ match, stats }: TableProps) {
 
 type TeamsTableProps = {
   match: Match
+  sides: TeamSide[]
   corner: string
   columns: string[]
   rows: [label: string, getValues: (side: TeamSide) => number[]][]
 }
 
-/** The same columns for both teams, side by side. */
-function TeamsTable({ match, corner, columns, rows }: TeamsTableProps) {
-  const sides: TeamSide[] = ['home', 'away']
+/** The same columns for every shown team, side by side. */
+function TeamsTable({ match, sides, corner, columns, rows }: TeamsTableProps) {
   return (
     <div className="table-scroll">
       <table>
@@ -128,11 +143,46 @@ export function PlayersTable({ team, stats }: { team: string; stats: TeamStats }
   )
 }
 
-const ZONE_LABELS: Record<Zone, string> = { defence: 'Obrona', middle: 'Środek', attack: 'Atak' }
-const LANE_LABELS: Record<Lane, string> = {
-  left: 'Lewa strona',
-  center: 'Środek',
-  right: 'Prawa strona',
+/** Where the shots went: which post, and the side of the goalkeeper's hand. */
+export function DirectionsTable({ team, stats }: { team: string; stats: TeamStats }) {
+  const { posts, hands, withoutAim, withoutHand } = stats.directions
+  if (stats.shots === 0) return <p>{team}: brak strzałów.</p>
+  const rows: [label: string, count: ShotCount][] = [
+    ...POST_SIDES.map((side): [string, ShotCount] => [POST_SIDE_LABELS[side], posts[side]]),
+    ...HAND_SIDES.map((side): [string, ShotCount] => [HAND_SIDE_LABELS[side], hands[side]]),
+  ]
+  const blocked = stats.shots - withoutAim - POST_SIDES.reduce((sum, side) => sum + posts[side].shots, 0)
+  return (
+    <div>
+      <div className="table-scroll">
+        <table>
+          <caption>{team}</caption>
+          <thead>
+            <tr>
+              <th scope="col">Kierunek</th>
+              <th scope="col">Strzały</th>
+              <th scope="col">Celne</th>
+              <th scope="col">Gole</th>
+            </tr>
+          </thead>
+          <tbody>
+            {rows.map(([label, { shots, onTarget, goals }], index) => (
+              <tr key={label} className={index === POST_SIDES.length ? 'group-start' : undefined}>
+                <th scope="row">{label}</th>
+                <td>{shots}</td>
+                <td>{onTarget}</td>
+                <td>{goals}</td>
+              </tr>
+            ))}
+          </tbody>
+        </table>
+      </div>
+      <p>
+        Bez zaznaczonego celu: {withoutAim}, bez celu lub ręki bramkarza: {withoutHand}
+        {blocked > 0 && `, zablokowane (bez kierunku): ${blocked}`}.
+      </p>
+    </div>
+  )
 }
 
 /** Laid out like the pitch on the shot map: the attack is on the right, the left side at the top. */

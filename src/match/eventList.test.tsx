@@ -33,6 +33,8 @@ const shot: MatchEvent = {
   result: 'saved',
   setPieceId: null,
   assist: null,
+  aim: null,
+  goalkeeperHand: null,
 }
 const corner: MatchEvent = {
   ...base,

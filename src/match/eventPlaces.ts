@@ -1,6 +1,7 @@
-import type { Match, MatchEvent, PitchPosition } from './match'
+import type { Match, MatchEvent, PitchPosition, TeamSide } from './match'
 import { getMatchMinute } from './matchMinute'
 import { convertPosition } from './pitchPosition'
+import { getAimPosition } from './shotAim'
 
 /** The place of a saved event as seen on the recording, in the half when it happened. */
 export function getScreenPosition(match: Match, event: MatchEvent): PitchPosition {
@@ -11,6 +12,19 @@ export function getScreenPosition(match: Match, event: MatchEvent): PitchPositio
 export function getScreenAssist(match: Match, event: MatchEvent): PitchPosition | null {
   const moved = moveToScreen(match, event)
   return moved.type === 'shot' && moved.assist?.kind === 'pass' ? moved.assist.position : null
+}
+
+/**
+ * Where the shot crossed the goal line, as seen on the recording. The saved aim never turns;
+ * only the goal is on the other side of the screen. Null when there is no line to show.
+ */
+export function getScreenAim(
+  match: Match,
+  shot: { aim: number | null; team: TeamSide | null; seconds: number },
+): PitchPosition | null {
+  const homeAttacks = getHomeDirection(match, shot.seconds)
+  if (shot.aim === null || !shot.team || !homeAttacks) return null
+  return convertPosition(getAimPosition(shot.aim, match.pitch), shot.team, { homeAttacks })
 }
 
 /**

@@ -1,4 +1,6 @@
+import { createAssist, findMissingAssist } from './assists'
 import type {
+  Assist,
   DangerousLoss,
   Match,
   MatchEvent,
@@ -9,6 +11,7 @@ import type {
 } from './match'
 import { formatTime, parseTime } from '../player/time'
 import { getLinkedIds } from './eventHints'
+import { getScreenAssist, getScreenPosition } from './eventPlaces'
 import type { Parsed } from './matchFields'
 import { getMatchMinute } from './matchMinute'
 import { findNewEventProblem } from './matchRules'
@@ -38,6 +41,13 @@ export type EventDraft = {
   note: string
   /** Events that the coach confirmed as linked: the set piece of a shot, or shots of a set piece. */
   linkedIds: string[]
+  /** The fields below matter only for a goal. Null means "not answered yet". */
+  assistKind: Assist['kind'] | null
+  assistPlayer: number | 'unknown' | null
+  /** As seen on the screen, like position. */
+  assistPosition: PitchPosition | null
+  /** Which place the next click on the pitch marks; read it with getPickTarget. */
+  pickTarget: 'event' | 'assist'
 }
 
 /** Starts an event at the current time, or explains why there can be no event at this time. */
@@ -64,12 +74,17 @@ export function startDraft(
       lossResult: null,
       note: '',
       linkedIds: [],
+      assistKind: null,
+      assistPlayer: null,
+      assistPosition: null,
+      pickTarget: 'event',
     },
   }
 }
 
 /** Opens a saved event for correction. The match keeps the old version until the draft is saved. */
 export function editEvent(match: Match, event: MatchEvent): EventDraft {
+  const assist = event.type === 'shot' ? event.assist : null
   return {
     original: event,
     type: event.type,
@@ -84,13 +99,11 @@ export function editEvent(match: Match, event: MatchEvent): EventDraft {
     lossResult: event.type === 'dangerous-loss' ? event.result : null,
     note: event.note,
     linkedIds: findSavedLinks(match.events, event),
+    assistKind: assist?.kind ?? null,
+    assistPlayer: assist?.kind === 'pass' ? (assist.playerNumber ?? 'unknown') : null,
+    assistPosition: getScreenAssist(match, event),
+    pickTarget: assist?.kind === 'pass' ? 'event' : 'assist',
   }
-}
-
-/** The place of a saved event as seen on the recording, in the half when it happened. */
-export function getScreenPosition(match: Match, event: MatchEvent): PitchPosition {
-  const homeAttacks = getHomeDirection(match, event.seconds)
-  return homeAttacks ? convertPosition(event.position, event.team, { homeAttacks }) : event.position
 }
 
 /** A text that is not a time stays visible, and the last correct second is kept. */
@@ -101,7 +114,12 @@ export function setDraftTime(draft: EventDraft, timeText: string): EventDraft {
 /** Shirt numbers belong to one team, so only "unknown" survives a change of the team. */
 export function setDraftTeam(draft: EventDraft, team: TeamSide): EventDraft {
   if (draft.team === team) return draft
-  return { ...draft, team, player: draft.player === 'unknown' ? 'unknown' : null }
+  return {
+    ...draft,
+    team,
+    player: draft.player === 'unknown' ? 'unknown' : null,
+    assistPlayer: draft.assistPlayer === 'unknown' ? 'unknown' : null,
+  }
 }
 
 /** Returns a message saying what is wrong or missing, or null when the event can be saved. */
@@ -124,6 +142,7 @@ export function findDraftProblem(match: Match, draft: EventDraft): string | null
     missing.push('zawodnik')
   }
   if (!getResult(draft)) missing.push('wynik')
+  missing.push(...findMissingAssist(match, draft))
   return missing.length > 0 ? `Brakuje: ${missing.join(', ')}.` : null
 }
 
@@ -139,11 +158,13 @@ export function createEvent(match: Match, draft: EventDraft, newId: string): Par
   const team = draft.team!
   const { half } = getMatchMinute(match, draft.seconds)!
   const { original } = draft
+  const toSaved = (position: PitchPosition) =>
+    convertPosition(position, team, match.halves[half - 1]!)
   const base = {
     id: original?.id ?? newId,
     seconds: draft.seconds,
     team,
-    position: convertPosition(draft.position!, team, match.halves[half - 1]!),
+    position: toSaved(draft.position!),
     note: draft.note.trim(),
     source: original?.source ?? ('human' as const),
     approved: original?.approved ?? true,
@@ -159,6 +180,7 @@ export function createEvent(match: Match, draft: EventDraft, newId: string): Par
           playerNumber,
           result: draft.shotResult!,
           setPieceId: getLinkedIds(match, draft)[0] ?? null,
+          assist: createAssist(match, draft, toSaved),
         },
       }
     case 'set-piece':
@@ -251,27 +273,6 @@ export function getPlayerNumbers(match: Match, { team, original }: EventDraft): 
   return isMissing ? [...numbers, saved] : numbers
 }
 
-/**
- * Changes the halves and keeps every event where it was clicked on the screen.
- * When the direction of attack at the time of an event changes, its saved place must turn too.
- */
-export function changeHalves(match: Match, halves: Match['halves']): Match {
-  const next = { ...match, halves }
-  return {
-    ...next,
-    events: match.events.map((event) => {
-      const before = getHomeDirection(match, event.seconds)
-      const after = getHomeDirection(next, event.seconds)
-      if (!before || !after || before === after) return event
-      const onScreen = getScreenPosition(match, event)
-      return {
-        ...event,
-        position: convertPosition(onScreen, event.team, { homeAttacks: after }),
-      }
-    }),
-  }
-}
-
 /** A number removed from the team in the meantime counts as not chosen. */
 function hasPlayer(match: Match, draft: EventDraft): boolean {
   if (draft.player === 'unknown') return true
@@ -300,9 +301,4 @@ function getResult(draft: EventDraft) {
     case 'dangerous-loss':
       return draft.lossResult
   }
-}
-
-function getHomeDirection(match: Match, seconds: number) {
-  const minute = getMatchMinute(match, seconds)
-  return minute && match.halves[minute.half - 1]!.homeAttacks
 }

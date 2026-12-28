@@ -61,6 +61,7 @@ test('S zatrzymuje film, a „Zapisz” dodaje strzał z czasem klawisza i puszc
   // Moving the video while describing the event does not change its time.
   player.currentTime = 590
   choose('Wynik', 'Gol')
+  choose('Asysta?', 'Bez asysty')
   choose('Kto strzela?', 'Gospodarze')
   choose('Zawodnik', '7')
   clickPitch(90, 20)
@@ -73,6 +74,7 @@ test('S zatrzymuje film, a „Zapisz” dodaje strzał z czasem klawisza i puszc
       { type: 'shot', seconds: 600, team: 'home', playerNumber: 7, result: 'goal', position: { x: 90, y: 20 } },
     ]),
   )
+  expect(await savedEvents()).toMatchObject([{ assist: { kind: 'none' } }])
 
   cleanup()
   await showApp()
@@ -214,5 +216,44 @@ test('poprawienie kierunku w formularzu przelicza zapisane miejsce', async () =>
 
   await waitFor(async () =>
     expect(await savedEvents()).toMatchObject([{ position: { x: 10, y: 80 } }]),
+  )
+})
+
+test('gol z asystą: drugie kliknięcie zaznacza podanie, a miejsce strzału można jeszcze poprawić', async () => {
+  const match = createMatch('a', '2026-12-28')
+  match.teams.home.players = [
+    { number: 7, position: null },
+    { number: 10, position: null },
+  ]
+  await open({ teams: match.teams })
+  press('s')
+  expect(form().queryByRole('group', { name: 'Asysta?' })).not.toBeInTheDocument()
+  clickPitch(90, 20)
+  choose('Kto strzela?', 'Gospodarze')
+  choose('Zawodnik', '7')
+  choose('Wynik', 'Gol')
+  save()
+  expect(form().getByRole('alert')).toHaveTextContent('Brakuje: asysta.')
+
+  choose('Asysta?', 'Tak')
+  expect(form().getByRole('alert')).toHaveTextContent('Brakuje: podający, miejsce podania.')
+  expect(form().getByRole('status')).toHaveTextContent('Kliknij na boisku miejsce podania.')
+  // The scorer cannot assist themselves.
+  const passers = within(form().getByRole('group', { name: 'Podający' })).getAllByRole('button')
+  expect(passers.map(({ textContent }) => textContent)).toEqual(['10', 'Nieznany'])
+  choose('Podający', '10')
+  clickPitch(60, 70)
+  choose('Kliknięcie w boisko zaznacza', 'Miejsce strzału (żółte)')
+  clickPitch(88, 25)
+  save()
+
+  await waitFor(async () =>
+    expect(await savedEvents()).toMatchObject([
+      {
+        playerNumber: 7,
+        position: { x: 88, y: 25 },
+        assist: { kind: 'pass', playerNumber: 10, position: { x: 60, y: 70 } },
+      },
+    ]),
   )
 })

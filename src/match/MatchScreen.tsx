@@ -3,13 +3,15 @@ import { releaseFocus } from '../player/releaseFocus'
 import type { PlayerCommands } from '../player/useYouTubePlayer'
 import { VideoPlayer } from '../player/VideoPlayer'
 import { formatYouTubeLink, type VideoLink } from '../player/youtubeLink'
+import { getAssistPosition, pickPlace } from './assists'
 import { BreaksForm } from './BreaksForm'
 import { Field } from './Field'
 import { HalvesForm } from './HalvesForm'
 import { EventForm } from './EventForm'
 import { EventList } from './EventList'
+import { getScreenAssist, getScreenPosition } from './eventPlaces'
 import type { Match, MatchEvent } from './match'
-import { editEvent, getScreenPosition, removeEvent, type EventDraft } from './matchEvents'
+import { editEvent, removeEvent, type EventDraft } from './matchEvents'
 import { parseVideo } from './matchFields'
 import { MatchForm } from './MatchForm'
 import { describeMatchTime, formatMatchTitle } from './matchLabels'
@@ -140,7 +142,10 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
             // The pitch stays in the half of the event, even if the coach moves the video.
             half={getShownHalf(match.halves, (draft ?? shown)?.seconds ?? second)}
             position={draft ? draft.position : shown ? getScreenPosition(match, shown) : null}
-            onPick={draft && ((position) => setDraft({ ...draft, position }))}
+            assist={
+              draft ? getAssistPosition(match, draft) : shown ? getScreenAssist(match, shown) : null
+            }
+            onPick={draft && ((position) => setDraft(pickPlace(draft, position)))}
           />
           <EventForm
             match={match}

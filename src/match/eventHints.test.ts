@@ -28,6 +28,7 @@ const shotAt = (seconds: number, changes: Partial<Shot> = {}): Shot => ({
   playerNumber: null,
   result: 'goal',
   setPieceId: null,
+  assist: { kind: 'none' },
   ...changes,
 })
 

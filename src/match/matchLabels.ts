@@ -1,4 +1,4 @@
-import type { DangerousLoss, Match, MatchEvent, SetPiece, Shot, TeamSide } from './match'
+import type { Assist, DangerousLoss, Match, MatchEvent, SetPiece, Shot, TeamSide } from './match'
 import { formatTime } from '../player/time'
 import { formatMatchMinute, getMatchMinute } from './matchMinute'
 
@@ -15,6 +15,11 @@ export const SHOT_RESULT_LABELS: Record<Shot['result'], string> = {
   saved: 'Obroniony',
   missed: 'Niecelny',
   blocked: 'Zablokowany',
+}
+
+export const ASSIST_LABELS: Record<Assist['kind'], string> = {
+  pass: 'Tak',
+  none: 'Bez asysty',
 }
 
 export const SET_PIECE_KIND_LABELS: Record<SetPiece['kind'], string> = {
@@ -68,12 +73,18 @@ function describeDetails(event: MatchEvent): string[] {
         describePlayer(event.playerNumber),
         SHOT_RESULT_LABELS[event.result],
         ...(event.setPieceId === null ? [] : ['po stałym fragmencie']),
+        ...(event.result === 'goal' ? [describeAssist(event.assist)] : []),
       ]
     case 'set-piece':
       return [SET_PIECE_KIND_LABELS[event.kind], SET_PIECE_RESULT_LABELS[event.result]]
     case 'dangerous-loss':
       return [describePlayer(event.playerNumber), LOSS_RESULT_LABELS[event.result]]
   }
+}
+
+function describeAssist(assist: Assist | null): string {
+  if (!assist) return 'asysta nieuzupełniona'
+  return assist.kind === 'none' ? 'bez asysty' : `asysta: ${describePlayer(assist.playerNumber)}`
 }
 
 function describePlayer(number: number | null): string {

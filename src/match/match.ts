@@ -1,7 +1,7 @@
 import type { VideoLink } from '../player/youtubeLink'
 
 /** Increase when the shape of Match changes, and convert older matches in matchUpgrade.ts. */
-export const MATCH_FORMAT_VERSION = 2
+export const MATCH_FORMAT_VERSION = 3
 
 export type TeamSide = 'home' | 'away'
 
@@ -54,6 +54,11 @@ type EventBase = {
   approved: boolean
 }
 
+/** Null as the player number means "unknown". "None" is e.g. a goal straight from a free kick. */
+export type Assist =
+  | { kind: 'pass'; playerNumber: number | null; position: PitchPosition }
+  | { kind: 'none' }
+
 export type Shot = EventBase & {
   type: 'shot'
   /** Null means "unknown", because the number is not always visible. */
@@ -61,6 +66,8 @@ export type Shot = EventBase & {
   result: 'goal' | 'saved' | 'missed' | 'blocked'
   /** The set piece that led to this shot. */
   setPieceId: string | null
+  /** Null means "not filled in": the shot is not a goal, or it was saved before assists existed. */
+  assist: Assist | null
 }
 
 export type SetPiece = EventBase & {

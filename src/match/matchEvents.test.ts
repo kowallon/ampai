@@ -1,9 +1,9 @@
 import { expect, test } from 'vitest'
 import { getLinkedIds } from './eventHints'
+import { changeHalves } from './eventPlaces'
 import { setDirection } from './halfTimes'
 import { createMatch, type Match, type MatchEvent } from './match'
 import {
-  changeHalves,
   createEvent,
   editEvent,
   findDraftProblem,
@@ -60,6 +60,7 @@ test('pełny strzał ma wszystkie pola zdarzenia', () => {
     position: { x: 90, y: 20 },
     result: 'saved',
     setPieceId: null,
+    assist: null,
     note: '',
     source: 'human',
     approved: true,
@@ -171,6 +172,7 @@ const savedEvents: MatchEvent[] = [
     position: { x: 80, y: 30 },
     result: 'goal',
     setPieceId: 'rozny',
+    assist: { kind: 'pass', playerNumber: 5, position: { x: 95, y: 10 } },
     note: 'dobitka',
     source: 'ai',
     approved: false,
@@ -215,7 +217,13 @@ test('po poprawieniu czasu na drugą połowę miejsce zostaje tam, gdzie było n
   const changed = created(setDraftTime(draft, '35:00'))
 
   expect(draft.position).toEqual({ x: 20, y: 70 })
-  expect(changed).toMatchObject({ id: 'strzal', seconds: 2100, position: { x: 20, y: 70 } })
+  expect(draft.assistPosition).toEqual({ x: 5, y: 90 })
+  expect(changed).toMatchObject({
+    id: 'strzal',
+    seconds: 2100,
+    position: { x: 20, y: 70 },
+    assist: { position: { x: 5, y: 90 } },
+  })
 })
 
 test('błędny lub pusty czas blokuje zapis, ale nie zmienia ostatniego poprawnego', () => {

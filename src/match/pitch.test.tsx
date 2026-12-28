@@ -87,3 +87,19 @@ test.each([
     expect(area).toHaveAttribute('y', String(pitch.widthMeters / 2 - 5))
   }
 })
+
+test('strzałka biegnie od podania i kończy się przy znaczniku strzału', () => {
+  const { container, rerender } = render(
+    <Pitch match={matchWithTeams()} half={1} position={{ x: 50, y: 75 }} assist={{ x: 50, y: 25 }} onPick={null} />,
+  )
+  // 20 m straight down the screen, minus the radius of the marker.
+  const arrow = container.querySelector('.pitch-arrow')
+  expect(arrow).toHaveAttribute('transform', 'translate(30 10) rotate(90)')
+  expect(arrow?.querySelector('path')?.getAttribute('d')).toMatch(/^M 19 0 /)
+
+  rerender(
+    <Pitch match={matchWithTeams()} half={1} position={{ x: 50, y: 25 }} assist={{ x: 50, y: 25 }} onPick={null} />,
+  )
+  expect(container.querySelector('.pitch-arrow')).not.toBeInTheDocument()
+  expect(container.querySelector('.pitch-assist')).toBeInTheDocument()
+})

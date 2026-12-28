@@ -222,6 +222,18 @@ textarea {
   stroke-width: 0.3;
 }
 
+.pitch-assist {
+  fill: #fff;
+  stroke: #000;
+  stroke-width: 0.3;
+}
+
+.pitch-arrow {
+  fill: #fff;
+  stroke: #fff;
+  stroke-width: 0.4;
+}
+
 .pitch-directions {
   display: grid;
   grid-template-columns: 1fr auto 1fr;

@@ -9,7 +9,7 @@ import {
   type TimeTexts,
 } from './halfTimes'
 import type { Half, Match } from './match'
-import { changeHalves } from './matchEvents'
+import { changeHalves } from './eventPlaces'
 import { TEAM_LABELS } from './matchLabels'
 import { findTimeProblem } from './matchRules'
 import { TimeFields } from './TimeFields'

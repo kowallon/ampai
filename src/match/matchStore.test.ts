@@ -27,6 +27,7 @@ function fullMatch(): Match {
       playerNumber: 7,
       result: 'goal',
       setPieceId: null,
+      assist: { kind: 'pass', playerNumber: null, position: { x: 60, y: 10 } },
     },
   ]
   return match
@@ -56,13 +57,52 @@ function matchInVersion1() {
   }
 }
 
-async function saveInVersion1() {
+/** A match exactly as the app saved it before assists existed. */
+function matchInVersion2() {
+  const base = { team: 'home' as const, note: 'x', source: 'human' as const, approved: true }
+  return {
+    ...matchInVersion1(),
+    formatVersion: 2 as const,
+    events: [
+      {
+        ...base,
+        id: 'rozny',
+        type: 'set-piece' as const,
+        seconds: 345,
+        position: { x: 100, y: 0 },
+        kind: 'corner' as const,
+        result: 'shot' as const,
+      },
+      {
+        ...base,
+        id: 'gol',
+        type: 'shot' as const,
+        seconds: 350,
+        position: { x: 85, y: 40 },
+        playerNumber: 7,
+        result: 'goal' as const,
+        setPieceId: 'rozny',
+      },
+      {
+        ...base,
+        id: 'strata',
+        type: 'dangerous-loss' as const,
+        seconds: 500,
+        position: { x: 20, y: 40 },
+        playerNumber: null,
+        result: 'nothing' as const,
+      },
+    ],
+  }
+}
+
+async function saveOld(match: object) {
   const database = await openDB('ampai', 1, {
     upgrade: (created) => {
       created.createObjectStore('matches', { keyPath: 'id' })
     },
   })
-  await database.put('matches', matchInVersion1())
+  await database.put('matches', match)
   database.close()
 }
 
@@ -79,8 +119,22 @@ test('odczytany mecz jest taki sam jak zapisany', async () => {
 })
 
 test('mecz w wersji 1 otwiera się z pustą listą zdarzeń i niczego nie traci', async () => {
-  await saveInVersion1()
-  const upgraded = { ...matchInVersion1(), formatVersion: 2, events: [] }
+  await saveOld(matchInVersion1())
+  const upgraded = { ...matchInVersion1(), formatVersion: 3, events: [] }
+
+  expect(await loadMatch('stary-mecz')).toEqual(upgraded)
+  expect(await listMatches()).toEqual([upgraded])
+})
+
+test('mecz w wersji 2 zachowuje akcje, a jego gole mają nieuzupełnioną asystę', async () => {
+  await saveOld(matchInVersion2())
+  const old = matchInVersion2()
+  const [corner, goal, loss] = old.events
+  const upgraded = {
+    ...old,
+    formatVersion: 3,
+    events: [corner, { ...goal, assist: null }, loss],
+  }
 
   expect(await loadMatch('stary-mecz')).toEqual(upgraded)
   expect(await listMatches()).toEqual([upgraded])

@@ -10,7 +10,7 @@ test('nowy mecz ma podpowiedziane 2 × 20 min i boisko 60 × 40 m', () => {
 })
 
 test('nowy mecz ma numer wersji danych', () => {
-  expect(createMatch('mecz-1', '2026-12-28').formatVersion).toBe(2)
+  expect(createMatch('mecz-1', '2026-12-28').formatVersion).toBe(3)
 })
 
 test('w drugiej połowie drużyny atakują w przeciwne strony', () => {

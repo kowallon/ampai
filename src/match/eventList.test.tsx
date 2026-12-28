@@ -32,6 +32,7 @@ const shot: MatchEvent = {
   position: { x: 90, y: 20 },
   result: 'saved',
   setPieceId: null,
+  assist: null,
 }
 const corner: MatchEvent = {
   ...base,
@@ -121,6 +122,7 @@ test('edycja zmienia wybrane pola, a reszta zostaje', async () => {
   clickInList(/^Popraw: 10:00/)
   expect(player.state).toBe(PAUSED)
   choose('Wynik', 'Gol')
+  choose('Asysta?', 'Bez asysty')
   type('Czas na nagraniu', '10:05')
   type('Notatka', ' Po rykoszecie ')
   clickInForm('Zapisz')
@@ -128,7 +130,10 @@ test('edycja zmienia wybrane pola, a reszta zostaje', async () => {
   expect(player.state).toBe(PLAYING)
   expect(form().getByRole('status')).toHaveTextContent('Poprawiono: 10:05')
   expect(list().getByText('Po rykoszecie')).toBeInTheDocument()
-  await expectSaved([corner, { ...shot, seconds: 605, result: 'goal', note: 'Po rykoszecie' }])
+  await expectSaved([
+    corner,
+    { ...shot, seconds: 605, result: 'goal', assist: { kind: 'none' }, note: 'Po rykoszecie' },
+  ])
 })
 
 test('czas można wziąć z filmu, a błędny nie zapisuje się', async () => {
@@ -187,10 +192,11 @@ test('Z trafia w dodaną akcję także po edycji innej', async () => {
   addLoss()
   clickInList(/^Popraw: 10:00/)
   choose('Wynik', 'Gol')
+  choose('Asysta?', 'Bez asysty')
   clickInForm('Zapisz')
   clickInForm('Cofnij dodanie (Z)')
 
-  await expectSaved([corner, { ...shot, result: 'goal' }])
+  await expectSaved([corner, { ...shot, result: 'goal', assist: { kind: 'none' } }])
 })
 
 test('Z po usunięciu dodanej akcji z listy nie usuwa innej', async () => {
@@ -273,6 +279,7 @@ function startShot() {
   choose('Kto strzela?', 'Gospodarze')
   choose('Zawodnik', 'Nieznany')
   choose('Wynik', 'Gol')
+  choose('Asysta?', 'Bez asysty')
 }
 const linkQuestion = () => form().queryByRole('group', { name: /^Czy / })
 const answer = (name: string) =>
@@ -323,4 +330,63 @@ test('ostrzeżenie o podobnej akcji nie blokuje zapisu', async () => {
 
   expect(rows()).toHaveLength(3)
   expect(form().queryByRole('note')).not.toBeInTheDocument()
+})
+
+const goal: MatchEvent = {
+  ...shot,
+  result: 'goal',
+  assist: { kind: 'pass', playerNumber: 10, position: { x: 70, y: 80 } },
+}
+const assistMarker = () => {
+  const drawing = screen.getByRole('img', { name: /połowa/ })
+  const circle = drawing.querySelector('.pitch-assist')
+  return circle && [Number(circle.getAttribute('cx')), Number(circle.getAttribute('cy'))]
+}
+
+test('kliknięcie gola pokazuje miejsce podania i strzałkę, także po zmianie stron', async () => {
+  await openWithPlayer({ events: [goal, { ...goal, id: 'drugi', seconds: 2100 }, corner] })
+  clickInList(/^10:00.*asysta: nr 10/)
+  expect(assistMarker()).toEqual([42, 32])
+  expect(document.querySelector('.pitch-arrow')).toBeInTheDocument()
+
+  // The home team attacks left in the second half, so both places turn.
+  clickInList(/^35:00 · Strzał/)
+  expect(marker()).toEqual([6, 32])
+  expect(assistMarker()).toEqual([18, 8])
+
+  clickInList(/^35:00 · Stały/)
+  expect(assistMarker()).toBeNull()
+  expect(document.querySelector('.pitch-arrow')).not.toBeInTheDocument()
+})
+
+test('numer usunięty z drużyny zostaje w asyście po edycji notatki', async () => {
+  await openWithPlayer({ events: [goal] })
+  clickInList(/^Popraw: 10:00/)
+  type('Notatka', 'x')
+  clickInForm('Zapisz')
+
+  await expectSaved([{ ...goal, note: 'x' }])
+})
+
+test('dawny gol można poprawić bez podawania asysty albo ją uzupełnić', async () => {
+  const old: MatchEvent = { ...shot, result: 'goal' }
+  await openWithPlayer({ events: [old] })
+  expect(rows()[0]).toContain('asysta nieuzupełniona')
+  clickInList(/^Popraw: 10:00/)
+  type('Notatka', 'x')
+  clickInForm('Zapisz')
+  await expectSaved([{ ...old, note: 'x' }])
+
+  clickInList(/^Popraw: 10:00/)
+  choose('Asysta?', 'Tak')
+  choose('Podający', 'Nieznany')
+  fireEvent.click(screen.getByRole('img', { name: /połowa/ }), { clientX: 60, clientY: 30 })
+  clickInForm('Zapisz')
+  await expectSaved([
+    {
+      ...old,
+      note: 'x',
+      assist: { kind: 'pass', playerNumber: null, position: { x: 60, y: 30 } },
+    },
+  ])
 })

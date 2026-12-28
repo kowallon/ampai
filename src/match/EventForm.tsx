@@ -2,6 +2,13 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
 import { formatTime } from '../player/time'
 import type { PlayerCommands } from '../player/useYouTubePlayer'
+import {
+  getAssistKind,
+  getAssistNumbers,
+  getAssistPosition,
+  getPickTarget,
+  needsAssist,
+} from './assists'
 import { findSimilarEvents, getLinkedIds, getLinkOptions, setDraftLink } from './eventHints'
 import { TextField } from './Field'
 import type { Match, MatchEvent } from './match'
@@ -20,6 +27,7 @@ import {
 } from './matchEvents'
 import { parseOptionalTime } from './matchFields'
 import {
+  ASSIST_LABELS,
   describeEvent,
   describeMatchTime,
   EVENT_LABELS,
@@ -160,9 +168,7 @@ export function EventForm({
       </div>
       <p className="save-status" role="status">
         {draft
-          ? `${draft.original ? 'Poprawiasz: ' : ''}${EVENT_LABELS[draft.type]}, ${formatTime(draft.seconds)} (${describeMatchTime(match, draft.seconds)}). ${
-              draft.position ? 'Miejsce zaznaczone.' : 'Kliknij miejsce na boisku.'
-            }`
+          ? `${draft.original ? 'Poprawiasz: ' : ''}${EVENT_LABELS[draft.type]}, ${formatTime(draft.seconds)} (${describeMatchTime(match, draft.seconds)}). ${describePick(match, draft)}`
           : message}
       </p>
       {startProblem && !draft && (
@@ -175,6 +181,8 @@ export function EventForm({
         <>
           <DraftFields match={match} draft={draft} onDraft={onDraft} />
           <Hints match={match} draft={draft} onDraft={onDraft} />
+          {/* After the hints, because a linked set piece changes what is suggested here. */}
+          {needsAssist(draft) && <AssistFields match={match} draft={draft} onDraft={onDraft} />}
           {draft.original && <EditFields draft={draft} player={player} onDraft={onDraft} />}
           {draftProblem && (
             <p className="error" role="alert">
@@ -283,13 +291,7 @@ function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
         <Choices
           // Numbers depend on the team, but "unknown" can be chosen before it.
           label={draft.team ? 'Zawodnik' : 'Zawodnik (numery po wybraniu drużyny)'}
-          options={[
-            ...getPlayerNumbers(match, draft).map((number): [number, string] => [
-              number,
-              String(number),
-            ]),
-            ['unknown', 'Nieznany'],
-          ]}
+          options={toPlayerOptions(getPlayerNumbers(match, draft))}
           chosen={draft.player}
           onChoose={(player) => change({ player })}
         />
@@ -320,6 +322,40 @@ function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
           chosen={draft.lossResult}
           onChoose={(lossResult) => change({ lossResult })}
         />
+      )}
+    </>
+  )
+}
+
+function AssistFields({ match, draft, onDraft }: DraftFieldsProps) {
+  const kind = getAssistKind(match, draft)
+
+  return (
+    <>
+      <Choices
+        label="Asysta?"
+        options={toOptions(ASSIST_LABELS)}
+        chosen={kind}
+        onChoose={(assistKind) => onDraft({ ...draft, assistKind })}
+      />
+      {kind === 'pass' && (
+        <>
+          <Choices
+            label={draft.team ? 'Podający' : 'Podający (numery po wybraniu drużyny)'}
+            options={toPlayerOptions(getAssistNumbers(match, draft))}
+            chosen={draft.assistPlayer}
+            onChoose={(assistPlayer) => onDraft({ ...draft, assistPlayer })}
+          />
+          <Choices
+            label="Kliknięcie w boisko zaznacza"
+            options={[
+              ['event', 'Miejsce strzału (żółte)'],
+              ['assist', 'Miejsce podania (białe)'],
+            ]}
+            chosen={getPickTarget(draft)}
+            onChoose={(pickTarget) => onDraft({ ...draft, pickTarget })}
+          />
+        </>
       )}
     </>
   )
@@ -389,6 +425,24 @@ function Choices<Value extends string | number>({
       </div>
     </div>
   )
+}
+
+/** Says what the next click on the pitch will do. */
+function describePick(match: Match, draft: EventDraft): string {
+  if (getPickTarget(draft) === 'event') {
+    return draft.position ? 'Miejsce zaznaczone.' : 'Kliknij miejsce na boisku.'
+  }
+  if (draft.assistPosition) return 'Miejsce podania zaznaczone.'
+  return getAssistPosition(match, draft)
+    ? 'Miejsce podania wzięte ze stałego fragmentu. Kliknij boisko, aby je zmienić.'
+    : 'Kliknij na boisku miejsce podania.'
+}
+
+function toPlayerOptions(numbers: number[]): [number | 'unknown', string][] {
+  return [
+    ...numbers.map((number): [number, string] => [number, String(number)]),
+    ['unknown', 'Nieznany'],
+  ]
 }
 
 function toOptions<Value extends string>(labels: Record<Value, string>): [Value, string][] {

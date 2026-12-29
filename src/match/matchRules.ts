@@ -1,8 +1,8 @@
 import { formatTime } from '../player/time'
-import type { GameBreak, Half, Match } from './match'
+import type { Attack, GameBreak, Half, Match } from './match'
 import { getMatchMinute } from './matchMinute'
 
-type MatchTimes = Pick<Match, 'halves' | 'halfMinutes' | 'breaks' | 'events'>
+type MatchTimes = Pick<Match, 'halves' | 'halfMinutes' | 'breaks' | 'events' | 'attacks'>
 
 /**
  * Checks a match as it would look after a change, before saving it.
@@ -10,7 +10,64 @@ type MatchTimes = Pick<Match, 'halves' | 'halfMinutes' | 'breaks' | 'events'>
  * Times that are not marked yet are not an error.
  */
 export function findTimeProblem(match: MatchTimes): string | null {
-  return findHalfProblem(match.halves) ?? findBreakProblem(match) ?? findSavedEventProblem(match)
+  return (
+    findHalfProblem(match.halves) ??
+    findBreakProblem(match) ??
+    findSavedEventProblem(match) ??
+    findSavedAttackProblem(match)
+  )
+}
+
+/** The second when the attack ends: of its shot, or its own. Null while it is still going on. */
+export function getAttackEndSeconds(
+  events: Match['events'],
+  { end }: Pick<Attack, 'end'>,
+): number | null {
+  if (end?.kind !== 'shot') return end && end.seconds
+  return events.find(({ id }) => id === end.shotId)?.seconds ?? null
+}
+
+/**
+ * Checks the times of one attack, which must fit in one half without a break inside.
+ * A break without an end is ignored for the same reason as with saved events.
+ */
+export function findAttackProblem(
+  match: MatchTimes,
+  attack: Pick<Attack, 'startSeconds' | 'end'>,
+): string | null {
+  const { startSeconds } = attack
+  const start = formatTime(startSeconds)
+  const startHalf = getMatchMinute(match, startSeconds)?.half
+  if (!startHalf) return `Kluczowa akcja od ${start} zaczynałaby się poza połową.`
+
+  const endSeconds = getAttackEndSeconds(match.events, attack) ?? startSeconds
+  const end = formatTime(endSeconds)
+  if (endSeconds < startSeconds) {
+    return attack.end?.kind === 'shot'
+      ? `Początek kluczowej akcji (${start}) nie może być po strzale (${end}).`
+      : `Koniec kluczowej akcji (${end}) nie może być przed jej początkiem (${start}).`
+  }
+  if (getMatchMinute(match, endSeconds)?.half !== startHalf) {
+    return `Kluczowa akcja od ${start} do ${end} nie mieści się w jednej połowie.`
+  }
+  // The first and last second of a break are still in play, so an attack may touch them.
+  const around = match.breaks.find(
+    (gameBreak) =>
+      gameBreak.endSeconds !== null &&
+      gameBreak.startSeconds < endSeconds &&
+      gameBreak.endSeconds > startSeconds,
+  )
+  return around
+    ? `Kluczowa akcja od ${start} zachodzi na przerwę w grze od ${formatTime(around.startSeconds)} do ${formatTime(around.endSeconds!)}.`
+    : null
+}
+
+function findSavedAttackProblem(match: MatchTimes): string | null {
+  for (const attack of match.attacks) {
+    const problem = findAttackProblem(match, attack)
+    if (problem) return problem
+  }
+  return null
 }
 
 /**

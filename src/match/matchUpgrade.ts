@@ -8,8 +8,11 @@ import {
 
 type ShotV5 = Omit<Shot, 'aimHeight'>
 
+/** Version 6 had no attacks. */
+type MatchV6 = Omit<Match, 'formatVersion' | 'attacks'> & { formatVersion: 6 }
+
 /** Version 5 had only the side of the aim, without its height. */
-type MatchV5 = Omit<Match, 'formatVersion' | 'events'> & {
+type MatchV5 = Omit<MatchV6, 'formatVersion' | 'events'> & {
   formatVersion: 5
   events: (ShotV5 | SetPiece | DangerousLoss)[]
 }
@@ -41,7 +44,7 @@ type MatchV2 = Omit<MatchV3, 'formatVersion' | 'events'> & {
 type MatchV1 = Omit<MatchV2, 'formatVersion' | 'events'> & { formatVersion: 1 }
 
 /** Any version that may still be in the coach's browser. */
-export type SavedMatch = Match | MatchV5 | MatchV4 | MatchV3 | MatchV2 | MatchV1
+export type SavedMatch = Match | MatchV6 | MatchV5 | MatchV4 | MatchV3 | MatchV2 | MatchV1
 
 /**
  * Converts a saved match to the current version, without changing the saved one.
@@ -77,13 +80,16 @@ export function upgradeMatch(saved: SavedMatch): Match {
     })
   }
   if (saved.formatVersion === 5) {
-    return {
+    return upgradeMatch({
       ...saved,
-      formatVersion: MATCH_FORMAT_VERSION,
+      formatVersion: 6,
       events: saved.events.map((event) =>
         event.type === 'shot' ? { ...event, aimHeight: null } : event,
       ),
-    }
+    })
+  }
+  if (saved.formatVersion === 6) {
+    return { ...saved, formatVersion: MATCH_FORMAT_VERSION, attacks: [] }
   }
   return saved
 }

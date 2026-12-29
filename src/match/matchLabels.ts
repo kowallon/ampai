@@ -1,4 +1,15 @@
-import type { Assist, DangerousLoss, Match, MatchEvent, SetPiece, Shot, TeamSide } from './match'
+import { findShotOfAttack } from './attacks'
+import type {
+  Assist,
+  Attack,
+  AttackEnd,
+  DangerousLoss,
+  Match,
+  MatchEvent,
+  SetPiece,
+  Shot,
+  TeamSide,
+} from './match'
 import { formatTime } from '../player/time'
 import { formatMatchMinute, getMatchMinute } from './matchMinute'
 import type { HandSide, HeightLevel, PostSide } from './shotAim'
@@ -85,6 +96,33 @@ export const LOSS_RESULT_LABELS: Record<DangerousLoss['result'], string> = {
   goal: 'Gol rywala',
 }
 
+export const ATTACK_START_LABELS: Record<NonNullable<Attack['startKind']>, string> = {
+  recovery: 'Odbiór',
+  'set-piece': 'Stały fragment',
+  other: 'Inny początek',
+}
+
+export const ATTACK_TYPE_LABELS: Record<NonNullable<Attack['attackType']>, string> = {
+  counter: 'Kontratak',
+  positional: 'Atak pozycyjny',
+  'set-piece': 'Po stałym fragmencie',
+  other: 'Inny',
+}
+
+export const ATTACK_END_LABELS: Record<AttackEnd['kind'] | 'running', string> = {
+  shot: 'Strzał',
+  'no-shot': 'Bez strzału',
+  running: 'Jeszcze trwa',
+}
+
+type NoShotReason = NonNullable<Extract<AttackEnd, { kind: 'no-shot' }>['reason']>
+
+export const ATTACK_REASON_LABELS: Record<NoShotReason, string> = {
+  loss: 'Strata',
+  'set-piece': 'Wywalczony stały fragment',
+  other: 'Inne',
+}
+
 /** Labels as options for Choices, in the order in which they are written here. */
 export function toOptions<Value extends string>(labels: Record<Value, string>): [Value, string][] {
   return Object.entries(labels) as [Value, string][]
@@ -121,6 +159,33 @@ export function describeAction(match: Pick<Match, 'teams'>, event: MatchEvent): 
     getTeamName(match, event.team),
     ...describeDetails(event),
   ].join(' · ')
+}
+
+/** "9:50 · Czerwoni · Odbiór · Kontratak · Strzał: Gol"; parts not filled in are left out. */
+export function describeAttack(match: Pick<Match, 'teams' | 'events'>, attack: Attack): string {
+  const { startSeconds, team, startKind, attackType } = attack
+  return [
+    formatTime(startSeconds),
+    ...(team ? [getTeamName(match, team)] : []),
+    ...(startKind ? [ATTACK_START_LABELS[startKind]] : []),
+    ...(attackType ? [ATTACK_TYPE_LABELS[attackType]] : []),
+    describeAttackEnd(match, attack),
+  ].join(' · ')
+}
+
+/** What happens to the attack when it loses its shot. */
+export function describeReleased({ startSeconds }: Attack): string {
+  return `Kluczowa akcja od ${formatTime(startSeconds)} zostanie z efektem „bez strzału”.`
+}
+
+function describeAttackEnd(match: Pick<Match, 'events'>, { end }: Attack): string {
+  if (!end) return ATTACK_END_LABELS.running
+  if (end.kind === 'no-shot') {
+    const reason = end.reason && ATTACK_REASON_LABELS[end.reason].toLowerCase()
+    return ATTACK_END_LABELS['no-shot'] + (reason ? ` (${reason})` : '')
+  }
+  const shot = findShotOfAttack(match.events, { end })
+  return ATTACK_END_LABELS.shot + (shot ? `: ${SHOT_RESULT_LABELS[shot.result]}` : '')
 }
 
 function describeDetails(event: MatchEvent): string[] {

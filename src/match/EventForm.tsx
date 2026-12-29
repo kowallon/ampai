@@ -9,6 +9,7 @@ import {
   getPickTarget,
   needsAssist,
 } from './assists'
+import { findAttackOfShot, getAttackOption, getLinkedAttack, linkShot, releaseShot } from './attacks'
 import { Choices } from './Choices'
 import { findSimilarEvents, getLinkedIds, getLinkOptions, setDraftLink } from './eventHints'
 import { TextField } from './Field'
@@ -32,6 +33,7 @@ import {
   ASSIST_LABELS,
   describeEvent,
   describeMatchTime,
+  describeReleased,
   EVENT_LABELS,
   getTeamName,
   LOSS_RESULT_LABELS,
@@ -59,6 +61,8 @@ type EventFormProps = {
   player: PlayerCommands | null
   /** Kept by the parent, because the pitch and the list also need it. */
   draft: EventDraft | null
+  /** True while a key action is being described: the form is hidden, but remembers what Z undoes. */
+  disabled: boolean
   /** Starts a draft and pauses the video. */
   onOpen: (draft: EventDraft) => void
   onDraft: (draft: EventDraft) => void
@@ -71,6 +75,7 @@ export function EventForm({
   match,
   player,
   draft,
+  disabled,
   onOpen,
   onDraft,
   onClose,
@@ -125,7 +130,16 @@ export function EventForm({
     }
     const event = created.value
     const linkedIds = getLinkedIds(match, draft)
-    onChange((current) => ({ ...current, events: putEvent(current.events, event, linkedIds) }))
+    const attack = getLinkedAttack(match, draft)
+    onChange((current) => ({
+      ...current,
+      events: putEvent(current.events, event, linkedIds),
+      attacks:
+        attack && event.type === 'shot'
+          ? linkShot(current.attacks, event, attack.id)
+          : // The old time is known to fit the attack; the corrected one may not.
+            releaseShot(current.attacks, draft.original ?? event),
+    }))
     close()
     setMessage(`${draft.original ? 'Poprawiono' : 'Dodano'}: ${describeEvent(match, event)}.`)
     if (!draft.original) setAdded(rememberAdded(match.events, event))
@@ -137,9 +151,17 @@ export function EventForm({
       setMessage('Nie ma czego cofnąć. Wcześniejszą akcję możesz usunąć z listy.')
       return
     }
-    onChange((current) => ({ ...current, events: undoAdded(current.events, added) }))
+    const attack = findAttackOfShot(match.attacks, lastAdded.id)
+    onChange((current) => ({
+      ...current,
+      events: undoAdded(current.events, added),
+      attacks: releaseShot(current.attacks, lastAdded),
+    }))
     setAdded(null)
-    setMessage(`Cofnięto dodanie: ${describeEvent(match, lastAdded)}.`)
+    setMessage(
+      `Cofnięto dodanie: ${describeEvent(match, lastAdded)}.` +
+        (attack ? ` ${describeReleased(attack)}` : ''),
+    )
   }
 
   const typeActions = Object.entries(EVENT_KEYS).map(
@@ -148,8 +170,10 @@ export function EventForm({
   useKeyShortcuts(
     // Z waits until the open form is closed, so it is always clear which event it removes.
     { ...Object.fromEntries(typeActions), ...(draft ? { escape: close } : { z: undo }) },
-    true,
+    !disabled,
   )
+
+  if (disabled) return null
 
   return (
     <section
@@ -374,6 +398,9 @@ function Hints({ match, draft, onDraft }: DraftFieldsProps) {
   const linkedIds = getLinkedIds(match, draft)
   // A saved event has already been checked, so the warning would only repeat itself.
   const similar = draft.original ? [] : findSimilarEvents(match, draft)
+  const attackOption = getAttackOption(match, draft)
+  const linkedAttack = getLinkedAttack(match, draft)
+  const savedAttack = draft.original && findAttackOfShot(match.attacks, draft.original.id)
 
   return (
     <>
@@ -393,6 +420,24 @@ function Hints({ match, draft, onDraft }: DraftFieldsProps) {
           onChoose={(answer) => onDraft(setDraftLink(draft, event.id, answer === 'yes'))}
         />
       ))}
+      {attackOption && (
+        <Choices
+          label={`Czy ten strzał kończy kluczową akcję od ${formatTime(attackOption.startSeconds)}?`}
+          options={[
+            ['yes', 'Tak'],
+            ['no', 'Nie'],
+          ]}
+          chosen={linkedAttack ? 'yes' : 'no'}
+          onChoose={(answer) =>
+            onDraft({ ...draft, attackId: answer === 'yes' ? attackOption.id : null })
+          }
+        />
+      )}
+      {savedAttack && !linkedAttack && (
+        <p className="warning" role="note">
+          Po zapisaniu ten strzał nie będzie już kończył akcji. {describeReleased(savedAttack)}
+        </p>
+      )}
       {similar.length > 0 && (
         <p className="warning" role="note">
           Podobna akcja jest już zapisana: {similar.map((event) => describeEvent(match, event)).join('; ')}.

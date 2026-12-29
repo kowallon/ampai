@@ -1,4 +1,4 @@
-import type { Match, MatchEvent, PitchPosition, TeamSide } from './match'
+import type { Attack, Half, Match, MatchEvent, PitchPosition, TeamSide } from './match'
 import { getMatchMinute } from './matchMinute'
 import { convertPosition } from './pitchPosition'
 import { getAimPosition } from './shotAim'
@@ -42,6 +42,34 @@ export function changeHalves(match: Match, halves: Match['halves']): Match {
       return movePlaces(moveToScreen(match, event), (position) =>
         convertPosition(position, event.team, { homeAttacks: after }),
       )
+    }),
+    attacks: match.attacks.map((attack) => {
+      const before = getHomeDirection(match, attack.startSeconds)
+      const after = getHomeDirection(next, attack.startSeconds)
+      if (!before || !after || before === after) return attack
+      return turnAttack(turnAttack(attack, before), after)
+    }),
+  }
+}
+
+/** The attack with its places as seen on the recording. The second use converts them back. */
+export function convertAttack(match: Match, attack: Attack): Attack {
+  const homeAttacks = getHomeDirection(match, attack.startSeconds)
+  return homeAttacks ? turnAttack(attack, homeAttacks) : attack
+}
+
+/** Every place in an attack must be moved here, so its steps never separate. */
+function turnAttack(attack: Attack, homeAttacks: Half['homeAttacks']): Attack {
+  const { team, startPosition } = attack
+  if (!team) return attack
+  const move = (position: PitchPosition) => convertPosition(position, team, { homeAttacks })
+  return {
+    ...attack,
+    startPosition: startPosition && move(startPosition),
+    steps: attack.steps.map((step) => {
+      if (step.kind === 'recovery') return { ...step, at: move(step.at) }
+      if (step.kind === 'run') return { ...step, from: move(step.from), to: move(step.to) }
+      return { ...step, to: move(step.to) }
     }),
   }
 }

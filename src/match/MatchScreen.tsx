@@ -3,14 +3,24 @@ import { releaseFocus } from '../player/releaseFocus'
 import type { PlayerCommands } from '../player/useYouTubePlayer'
 import { VideoPlayer } from '../player/VideoPlayer'
 import { formatYouTubeLink, type VideoLink } from '../player/youtubeLink'
+import {
+  editAttack,
+  getDraftSeconds,
+  pickStart,
+  startAttackOfShot,
+  type AttackDraft,
+} from './attackDraft'
+import { AttackForm } from './AttackForm'
+import { AttackList } from './AttackList'
+import { releaseShot, removeAttack } from './attacks'
 import { getAssistPosition, pickPlace } from './assists'
 import { BreaksForm } from './BreaksForm'
 import { Field } from './Field'
 import { HalvesForm } from './HalvesForm'
 import { EventForm } from './EventForm'
 import { EventList } from './EventList'
-import { getScreenAim, getScreenAssist, getScreenPosition } from './eventPlaces'
-import type { Match, MatchEvent } from './match'
+import { convertAttack, getScreenAim, getScreenAssist, getScreenPosition } from './eventPlaces'
+import type { Match } from './match'
 import { editEvent, removeEvent, toggleHighlighted, type EventDraft } from './matchEvents'
 import { reportAddress } from './matchAddress'
 import { parseVideo } from './matchFields'
@@ -65,7 +75,7 @@ export function MatchScreen({ id, unsavedRef }: MatchScreenProps) {
             <button disabled={!match.video}>Otwórz ponownie</button>
           </form>
           {/* Saved events stay available even when the link has been removed. */}
-          {(match.video || match.events.length > 0) && (
+          {(match.video || match.events.length > 0 || match.attacks.length > 0) && (
             <Workspace
               // An unfinished event belongs to one recording, but survives opening it again.
               key={match.video?.videoId}
@@ -99,18 +109,26 @@ type WorkspaceProps = {
   onChange: (update: (match: Match) => Match) => void
 }
 
-/** The video, the pitch, the event being added or corrected, and the saved events. */
+/** The video, the pitch, the event or attack being described, and the saved ones. */
 function Workspace({ match, video, attempt, player, onPlayer, onChange }: WorkspaceProps) {
   const [second, setSecond] = useState(0)
   const [draft, setDraft] = useState<EventDraft | null>(null)
+  /** Never open together with an event, because both use the pitch. */
+  const [attackDraft, setAttackDraft] = useState<AttackDraft | null>(null)
   const [wasPlaying, setWasPlaying] = useState(false)
-  /** The event from the list whose place is shown on the pitch. */
+  /** The event or attack from the lists whose place is shown on the pitch. */
   const [shownId, setShownId] = useState<string | null>(null)
   const shown = match.events.find(({ id }) => id === shownId)
+  const shownAttack = match.attacks.find(({ id }) => id === shownId)
+  const isBusy = draft !== null || attackDraft !== null
 
-  const openDraft = (opened: EventDraft) => {
+  const pause = () => {
     setWasPlaying(player?.isPlaying() ?? false)
     player?.pause()
+  }
+
+  const openDraft = (opened: EventDraft) => {
+    pause()
     setShownId(opened.original?.id ?? null)
     setDraft(opened)
   }
@@ -120,10 +138,32 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
     if (wasPlaying) player?.play()
   }
 
-  const show = (event: MatchEvent) => {
-    setShownId(event.id)
-    player?.seekTo(event.seconds)
+  const openAttack = (opened: AttackDraft) => {
+    pause()
+    setShownId(opened.original?.id ?? null)
+    setAttackDraft(opened)
   }
+
+  const closeAttack = () => {
+    setAttackDraft(null)
+    if (wasPlaying) player?.play()
+  }
+
+  const show = (id: string, seconds: number) => {
+    setShownId(id)
+    player?.seekTo(seconds)
+  }
+
+  /** The place marked on the pitch: of what is being described, or else of what is shown. */
+  const getMarked = () => {
+    if (draft) return draft.position
+    if (attackDraft) return attackDraft.startPosition
+    if (shown) return getScreenPosition(match, shown)
+    return shownAttack ? convertAttack(match, shownAttack).startPosition : null
+  }
+  const describedSeconds = attackDraft
+    ? getDraftSeconds(match, attackDraft)
+    : (draft ?? shown)?.seconds ?? shownAttack?.startSeconds
 
   return (
     <>
@@ -135,15 +175,15 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
             describeTime={(seconds) => describeMatchTime(match, seconds)}
             onSecond={setSecond}
             onCommands={onPlayer}
-            hint="Na pełnym ekranie nie działają klawisze S, F, T, P i Z."
+            hint="Na pełnym ekranie nie działają klawisze S, F, T, A, P i Z."
           />
         )}
         <div>
           <Pitch
             match={match}
             // The pitch stays in the half of the event, even if the coach moves the video.
-            half={getShownHalf(match.halves, (draft ?? shown)?.seconds ?? second)}
-            position={draft ? draft.position : shown ? getScreenPosition(match, shown) : null}
+            half={getShownHalf(match.halves, describedSeconds ?? second)}
+            position={getMarked()}
             assist={
               draft ? getAssistPosition(match, draft) : shown ? getScreenAssist(match, shown) : null
             }
@@ -154,15 +194,30 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
                   ? getScreenAim(match, shown)
                   : null
             }
-            onPick={draft && ((position) => setDraft(pickPlace(draft, position)))}
+            onPick={
+              draft
+                ? (position) => setDraft(pickPlace(draft, position))
+                : attackDraft && ((position) => setAttackDraft(pickStart(attackDraft, position)))
+            }
           />
           <EventForm
             match={match}
             player={player}
             draft={draft}
+            disabled={attackDraft !== null}
             onOpen={openDraft}
             onDraft={setDraft}
             onClose={closeDraft}
+            onChange={onChange}
+          />
+          <AttackForm
+            match={match}
+            player={player}
+            draft={attackDraft}
+            disabled={draft !== null}
+            onOpen={openAttack}
+            onDraft={setAttackDraft}
+            onClose={closeAttack}
             onChange={onChange}
           />
         </div>
@@ -171,14 +226,32 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
         match={match}
         shownId={shownId}
         // Opening another event would lose what the coach is just writing.
-        disabled={draft !== null}
-        onShow={show}
+        disabled={isBusy}
+        onShow={({ id, seconds }) => show(id, seconds)}
         onEdit={(event) => openDraft(editEvent(match, event))}
         onHighlight={(id) =>
           onChange((current) => ({ ...current, events: toggleHighlighted(current.events, id) }))
         }
+        onDelete={(event) =>
+          onChange((current) => ({
+            ...current,
+            events: removeEvent(current.events, event.id),
+            attacks: releaseShot(current.attacks, event),
+          }))
+        }
+        onAddAttack={(shot) => {
+          openAttack(startAttackOfShot(shot))
+          player?.seekTo(shot.seconds)
+        }}
+      />
+      <AttackList
+        match={match}
+        shownId={shownId}
+        disabled={isBusy}
+        onShow={({ id, startSeconds }) => show(id, startSeconds)}
+        onEdit={(attack) => openAttack(editAttack(match, attack))}
         onDelete={(id) =>
-          onChange((current) => ({ ...current, events: removeEvent(current.events, id) }))
+          onChange((current) => ({ ...current, attacks: removeAttack(current.attacks, id) }))
         }
       />
     </>

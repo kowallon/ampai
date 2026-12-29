@@ -1,20 +1,23 @@
 import { useState } from 'react'
 import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
-import type { Match, MatchEvent } from './match'
+import { findAttackOfShot } from './attacks'
+import type { Match, MatchEvent, Shot } from './match'
 import { isGoal, sortEvents } from './matchEvents'
-import { describeEvent, describeMatchTime } from './matchLabels'
+import { describeEvent, describeMatchTime, describeReleased } from './matchLabels'
 
 type EventListProps = {
   match: Match
   /** The event whose place is shown on the pitch. */
   shownId: string | null
-  /** True while an event is being added or corrected. */
+  /** True while an event or a key action is being described. */
   disabled: boolean
   onShow: (event: MatchEvent) => void
   onEdit: (event: MatchEvent) => void
   /** Adds the event to the report or takes it out. */
   onHighlight: (id: string) => void
-  onDelete: (id: string) => void
+  onDelete: (event: MatchEvent) => void
+  /** Describes how the shot came about. */
+  onAddAttack: (shot: Shot) => void
 }
 
 /** Saved events in the order of the recording. */
@@ -26,6 +29,7 @@ export function EventList({
   onEdit,
   onHighlight,
   onDelete,
+  onAddAttack,
 }: EventListProps) {
   const [idToConfirm, setIdToConfirm] = useState<string | null>(null)
 
@@ -40,12 +44,13 @@ export function EventList({
         {match.events.length === 0
           ? 'Nie ma jeszcze żadnej akcji.'
           : disabled
-            ? 'Najpierw zapisz albo anuluj otwartą akcję.'
-            : 'Kliknij akcję, aby przewinąć film i zobaczyć jej miejsce na boisku. Gwiazdka dodaje ją do najważniejszych akcji w raporcie; gole są tam zawsze.'}
+            ? 'Najpierw zapisz albo anuluj otwarty wpis.'
+            : 'Kliknij akcję, aby przewinąć film i zobaczyć jej miejsce na boisku. Gwiazdka dodaje ją do wyróżnionych zdarzeń w raporcie; gole są tam zawsze.'}
       </p>
       <ul className="event-list">
         {sortEvents(match.events).map((event) => {
           const description = describeEvent(match, event)
+          const attack = findAttackOfShot(match.attacks, event.id)
           const inReport = isGoal(event) || event.highlighted
           return (
             <li key={event.id}>
@@ -70,8 +75,8 @@ export function EventList({
               </button>
               {idToConfirm === event.id && !disabled ? (
                 <span className="confirm" role="group" aria-label="Potwierdzenie usunięcia">
-                  Usunąć na stałe?
-                  <button type="button" className="danger" onClick={() => onDelete(event.id)}>
+                  Usunąć na stałe?{attack && ` ${describeReleased(attack)}`}
+                  <button type="button" className="danger" onClick={() => onDelete(event)}>
                     Tak, usuń
                   </button>
                   <button type="button" autoFocus onClick={() => setIdToConfirm(null)}>
@@ -80,6 +85,16 @@ export function EventList({
                 </span>
               ) : (
                 <>
+                  {event.type === 'shot' && !attack && (
+                    <button
+                      type="button"
+                      disabled={disabled}
+                      aria-label={`Dodaj przebieg akcji: ${description}`}
+                      onClick={() => onAddAttack(event)}
+                    >
+                      Dodaj przebieg akcji
+                    </button>
+                  )}
                   <button
                     type="button"
                     disabled={disabled}

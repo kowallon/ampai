@@ -16,38 +16,61 @@ type TimeFieldsProps = {
 
 /** The start and end of a half or a break: typed, or taken from the video with a button. */
 export function TimeFields({ texts, startRequired = false, player, onTexts }: TimeFieldsProps) {
-  const renderTime = (edge: keyof TimeTexts, label: string, buttonLabel: string) => {
-    const parsed = parseOptionalTime(texts[edge])
-    const isMissing = edge === 'start' && startRequired && texts.start.trim() === ''
-    const error = isMissing ? 'Wpisz czas początku.' : 'error' in parsed ? parsed.error : null
-    return (
-      <div className="link-row">
-        <TextField
-          label={label}
-          placeholder="16:41"
-          text={texts[edge]}
-          error={error}
-          onText={(text) => onTexts({ [edge]: text })}
-        />
-        <button
-          type="button"
-          disabled={!player}
-          onClick={(event) => {
-            const seconds = player?.getTime() ?? null
-            if (seconds !== null) onTexts({ [edge]: formatTime(seconds) })
-            releaseFocusAfterMouseClick(event)
-          }}
-        >
-          {buttonLabel}
-        </button>
-      </div>
-    )
-  }
+  const isStartMissing = startRequired && texts.start.trim() === ''
 
   return (
     <>
-      {renderTime('start', 'Początek na nagraniu', 'Ustaw początek')}
-      {renderTime('end', 'Koniec na nagraniu', 'Ustaw koniec')}
+      <TimeField
+        label="Początek na nagraniu"
+        buttonLabel="Ustaw początek"
+        text={texts.start}
+        missing={isStartMissing ? 'Wpisz czas początku.' : undefined}
+        player={player}
+        onText={(start) => onTexts({ start })}
+      />
+      <TimeField
+        label="Koniec na nagraniu"
+        buttonLabel="Ustaw koniec"
+        text={texts.end}
+        player={player}
+        onText={(end) => onTexts({ end })}
+      />
     </>
+  )
+}
+
+type TimeFieldProps = {
+  label: string
+  buttonLabel: string
+  text: string
+  /** The message about an empty field, if it cannot be empty. */
+  missing?: string
+  player: PlayerCommands | null
+  onText: (text: string) => void
+}
+
+export function TimeField({ label, buttonLabel, text, missing, player, onText }: TimeFieldProps) {
+  const parsed = parseOptionalTime(text)
+  return (
+    <div className="link-row">
+      <TextField
+        label={label}
+        placeholder="16:41"
+        text={text}
+        error={missing ?? ('error' in parsed ? parsed.error : null)}
+        onText={onText}
+      />
+      <button
+        type="button"
+        disabled={!player}
+        onClick={(event) => {
+          const seconds = player?.getTime() ?? null
+          if (seconds !== null) onText(formatTime(seconds))
+          releaseFocusAfterMouseClick(event)
+        }}
+      >
+        {buttonLabel}
+      </button>
+    </div>
   )
 }

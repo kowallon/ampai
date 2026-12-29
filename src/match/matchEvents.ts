@@ -1,4 +1,5 @@
 import { createAssist, findMissingAssist } from './assists'
+import { findAttackOfShot } from './attacks'
 import type {
   Assist,
   DangerousLoss,
@@ -42,6 +43,8 @@ export type EventDraft = {
   note: string
   /** Events that the coach confirmed as linked: the set piece of a shot, or shots of a set piece. */
   linkedIds: string[]
+  /** The attack that this shot ends, as confirmed by the coach. Read it with getLinkedAttack. */
+  attackId: string | null
   /** The fields below matter only for a goal. Null means "not answered yet". */
   assistKind: Assist['kind'] | null
   assistPlayer: number | 'unknown' | null
@@ -81,6 +84,7 @@ export function startDraft(
       lossResult: null,
       note: '',
       linkedIds: [],
+      attackId: null,
       assistKind: null,
       assistPlayer: null,
       assistPosition: null,
@@ -109,6 +113,7 @@ export function editEvent(match: Match, event: MatchEvent): EventDraft {
     lossResult: event.type === 'dangerous-loss' ? event.result : null,
     note: event.note,
     linkedIds: findSavedLinks(match.events, event),
+    attackId: findAttackOfShot(match.attacks, event.id)?.id ?? null,
     assistKind: assist?.kind ?? null,
     assistPlayer: assist?.kind === 'pass' ? (assist.playerNumber ?? 'unknown') : null,
     assistPosition: getScreenAssist(match, event),

@@ -1,7 +1,7 @@
 import type { VideoLink } from '../player/youtubeLink'
 
 /** Increase when the shape of Match changes, and convert older matches in matchUpgrade.ts. */
-export const MATCH_FORMAT_VERSION = 6
+export const MATCH_FORMAT_VERSION = 7
 
 export type TeamSide = 'home' | 'away'
 
@@ -101,6 +101,46 @@ export type DangerousLoss = EventBase & {
 
 export type MatchEvent = Shot | SetPiece | DangerousLoss
 
+/**
+ * One part of the way of the ball. It says only where the ball went, because each step starts
+ * where the previous one ended. Null as the player number means "not filled in".
+ */
+export type AttackStep =
+  | {
+      kind: 'ground-pass' | 'high-pass' | 'dribble'
+      to: PitchPosition
+      playerNumber: number | null
+    }
+  | { kind: 'recovery'; at: PitchPosition; playerNumber: number | null }
+  /** A run without the ball, so it does not change the place of the ball. */
+  | { kind: 'run'; from: PitchPosition; to: PitchPosition; playerNumber: number | null }
+
+/** The shot is only pointed at, so correcting its result also corrects the attack. */
+export type AttackEnd =
+  | { kind: 'shot'; shotId: string }
+  | { kind: 'no-shot'; seconds: number; reason: 'loss' | 'set-piece' | 'other' | null }
+
+/**
+ * A key action: how one team built its attack. It is not an event, so no statistics count it.
+ * It is saved as soon as it starts, so null means "not filled in yet".
+ */
+export type Attack = {
+  id: string
+  /** Second of the recording. The whole attack is in one half, without a break inside. */
+  startSeconds: number
+  /** Null while the attack is still going on; only one can be. */
+  end: AttackEnd | null
+  /** The attacking team. Without it there are no places, because they depend on its direction. */
+  team: TeamSide | null
+  startKind: 'recovery' | 'set-piece' | 'other' | null
+  startPosition: PitchPosition | null
+  attackType: 'counter' | 'positional' | 'set-piece' | 'other' | null
+  steps: AttackStep[]
+  note: string
+  source: 'human' | 'ai'
+  approved: boolean
+}
+
 export type Match = {
   formatVersion: typeof MATCH_FORMAT_VERSION
   id: string
@@ -117,6 +157,7 @@ export type Match = {
   halves: [first: Half, second: Half]
   breaks: GameBreak[]
   events: MatchEvent[]
+  attacks: Attack[]
   coachNotes: string
 }
 
@@ -142,6 +183,7 @@ export function createMatch(id: string, date: string): Match {
     ],
     breaks: [],
     events: [],
+    attacks: [],
     coachNotes: '',
   }
 }

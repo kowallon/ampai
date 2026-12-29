@@ -1,0 +1,267 @@
+{
+ "application": "AmpAi",
+ "match": {
+  "formatVersion": 7,
+  "id": "przyklad",
+  "video": {
+   "videoId": "abc_DEF-123",
+   "startSeconds": 275
+  },
+  "date": "2026-12-20",
+  "competition": "Liga „Próbna”",
+  "teams": {
+   "home": {
+    "name": "Czerwoni",
+    "players": [
+     {
+      "number": 1,
+      "position": "goalkeeper"
+     },
+     {
+      "number": 7,
+      "position": null
+     }
+    ]
+   },
+   "away": {
+    "name": "Żółci",
+    "players": [
+     {
+      "number": 9,
+      "position": "forward"
+     }
+    ]
+   }
+  },
+  "ownTeam": "away",
+  "score": {
+   "home": 1,
+   "away": 1
+  },
+  "halfMinutes": 25,
+  "pitch": {
+   "lengthMeters": 55,
+   "widthMeters": 38.5
+  },
+  "halves": [
+   {
+    "startSeconds": 275,
+    "endSeconds": 1800,
+    "homeAttacks": "left"
+   },
+   {
+    "startSeconds": 2063,
+    "endSeconds": null,
+    "homeAttacks": "right"
+   }
+  ],
+  "breaks": [
+   {
+    "id": "przerwa-1",
+    "startSeconds": 400,
+    "endSeconds": 450,
+    "reason": {
+     "kind": "timeout",
+     "team": "away"
+    }
+   },
+   {
+    "id": "przerwa-2",
+    "startSeconds": 700,
+    "endSeconds": 760,
+    "reason": {
+     "kind": "var"
+    }
+   },
+   {
+    "id": "przerwa-3",
+    "startSeconds": 2500,
+    "endSeconds": null,
+    "reason": null
+   }
+  ],
+  "events": [
+   {
+    "id": "rozny",
+    "type": "set-piece",
+    "seconds": 345,
+    "team": "home",
+    "position": {
+     "x": 100,
+     "y": 0
+    },
+    "note": "",
+    "source": "human",
+    "approved": true,
+    "highlighted": false,
+    "kind": "corner",
+    "result": "shot"
+   },
+   {
+    "id": "gol",
+    "type": "shot",
+    "seconds": 350,
+    "team": "home",
+    "position": {
+     "x": 85.5,
+     "y": 40
+    },
+    "note": "Dobitka\npo rogu",
+    "source": "human",
+    "approved": true,
+    "highlighted": false,
+    "playerNumber": 7,
+    "result": "goal",
+    "setPieceId": "rozny",
+    "assist": {
+     "kind": "pass",
+     "playerNumber": null,
+     "position": {
+      "x": 99,
+      "y": 2
+     }
+    },
+    "aim": 30,
+    "aimHeight": 80,
+    "goalkeeperHand": "unknown"
+   },
+   {
+    "id": "strata",
+    "type": "dangerous-loss",
+    "seconds": 500,
+    "team": "away",
+    "position": {
+     "x": 20,
+     "y": 40
+    },
+    "note": "",
+    "source": "human",
+    "approved": true,
+    "highlighted": true,
+    "playerNumber": 9,
+    "result": "shot"
+   },
+   {
+    "id": "samoboj",
+    "type": "shot",
+    "seconds": 2100,
+    "team": "away",
+    "position": {
+     "x": 95,
+     "y": 50
+    },
+    "note": "",
+    "source": "human",
+    "approved": true,
+    "highlighted": false,
+    "playerNumber": null,
+    "result": "own-goal",
+    "setPieceId": null,
+    "assist": null,
+    "aim": null,
+    "aimHeight": null,
+    "goalkeeperHand": null
+   }
+  ],
+  "attacks": [
+   {
+    "id": "akcja-1",
+    "startSeconds": 340,
+    "end": {
+     "kind": "shot",
+     "shotId": "gol"
+    },
+    "team": "home",
+    "startKind": "set-piece",
+    "startPosition": {
+     "x": 100,
+     "y": 0
+    },
+    "attackType": "set-piece",
+    "steps": [
+     {
+      "kind": "high-pass",
+      "to": {
+       "x": 90,
+       "y": 45
+      },
+      "playerNumber": 1
+     },
+     {
+      "kind": "run",
+      "from": {
+       "x": 70,
+       "y": 60
+      },
+      "to": {
+       "x": 85,
+       "y": 50
+      },
+      "playerNumber": 7
+     },
+     {
+      "kind": "recovery",
+      "at": {
+       "x": 88,
+       "y": 42
+      },
+      "playerNumber": null
+     },
+     {
+      "kind": "dribble",
+      "to": {
+       "x": 86,
+       "y": 41
+      },
+      "playerNumber": 7
+     },
+     {
+      "kind": "ground-pass",
+      "to": {
+       "x": 85.5,
+       "y": 40
+      },
+      "playerNumber": 7
+     }
+    ],
+    "note": "Schemat",
+    "source": "human",
+    "approved": true
+   },
+   {
+    "id": "akcja-2",
+    "startSeconds": 600,
+    "end": {
+     "kind": "no-shot",
+     "seconds": 612,
+     "reason": "loss"
+    },
+    "team": "away",
+    "startKind": "recovery",
+    "startPosition": {
+     "x": 30,
+     "y": 30
+    },
+    "attackType": "counter",
+    "steps": [],
+    "note": "",
+    "source": "human",
+    "approved": true
+   },
+   {
+    "id": "akcja-3",
+    "startSeconds": 2200,
+    "end": null,
+    "team": null,
+    "startKind": null,
+    "startPosition": null,
+    "attackType": null,
+    "steps": [],
+    "note": "",
+    "source": "human",
+    "approved": true
+   }
+  ],
+  "coachNotes": "Dobry początek"
+ }
+}

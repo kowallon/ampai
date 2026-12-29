@@ -1,0 +1,84 @@
+{
+ "application": "AmpAi",
+ "match": {
+  "formatVersion": 1,
+  "id": "przyklad",
+  "video": {
+   "videoId": "abc_DEF-123",
+   "startSeconds": 275
+  },
+  "date": "2026-12-20",
+  "competition": "Liga „Próbna”",
+  "teams": {
+   "home": {
+    "name": "Czerwoni",
+    "players": [
+     {
+      "number": 1,
+      "position": "goalkeeper"
+     },
+     {
+      "number": 7,
+      "position": null
+     }
+    ]
+   },
+   "away": {
+    "name": "Żółci",
+    "players": [
+     {
+      "number": 9,
+      "position": "forward"
+     }
+    ]
+   }
+  },
+  "score": {
+   "home": 1,
+   "away": 1
+  },
+  "halfMinutes": 25,
+  "pitch": {
+   "lengthMeters": 55,
+   "widthMeters": 38.5
+  },
+  "halves": [
+   {
+    "startSeconds": 275,
+    "endSeconds": 1800,
+    "homeAttacks": "left"
+   },
+   {
+    "startSeconds": 2063,
+    "endSeconds": null,
+    "homeAttacks": "right"
+   }
+  ],
+  "breaks": [
+   {
+    "id": "przerwa-1",
+    "startSeconds": 400,
+    "endSeconds": 450,
+    "reason": {
+     "kind": "timeout",
+     "team": "away"
+    }
+   },
+   {
+    "id": "przerwa-2",
+    "startSeconds": 700,
+    "endSeconds": 760,
+    "reason": {
+     "kind": "var"
+    }
+   },
+   {
+    "id": "przerwa-3",
+    "startSeconds": 2500,
+    "endSeconds": null,
+    "reason": null
+   }
+  ],
+  "coachNotes": "Dobry początek"
+ }
+}

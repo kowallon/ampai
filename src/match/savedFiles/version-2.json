@@ -1,0 +1,148 @@
+{
+ "application": "AmpAi",
+ "match": {
+  "formatVersion": 2,
+  "id": "przyklad",
+  "video": {
+   "videoId": "abc_DEF-123",
+   "startSeconds": 275
+  },
+  "date": "2026-12-20",
+  "competition": "Liga „Próbna”",
+  "teams": {
+   "home": {
+    "name": "Czerwoni",
+    "players": [
+     {
+      "number": 1,
+      "position": "goalkeeper"
+     },
+     {
+      "number": 7,
+      "position": null
+     }
+    ]
+   },
+   "away": {
+    "name": "Żółci",
+    "players": [
+     {
+      "number": 9,
+      "position": "forward"
+     }
+    ]
+   }
+  },
+  "score": {
+   "home": 1,
+   "away": 1
+  },
+  "halfMinutes": 25,
+  "pitch": {
+   "lengthMeters": 55,
+   "widthMeters": 38.5
+  },
+  "halves": [
+   {
+    "startSeconds": 275,
+    "endSeconds": 1800,
+    "homeAttacks": "left"
+   },
+   {
+    "startSeconds": 2063,
+    "endSeconds": null,
+    "homeAttacks": "right"
+   }
+  ],
+  "breaks": [
+   {
+    "id": "przerwa-1",
+    "startSeconds": 400,
+    "endSeconds": 450,
+    "reason": {
+     "kind": "timeout",
+     "team": "away"
+    }
+   },
+   {
+    "id": "przerwa-2",
+    "startSeconds": 700,
+    "endSeconds": 760,
+    "reason": {
+     "kind": "var"
+    }
+   },
+   {
+    "id": "przerwa-3",
+    "startSeconds": 2500,
+    "endSeconds": null,
+    "reason": null
+   }
+  ],
+  "events": [
+   {
+    "id": "rozny",
+    "type": "set-piece",
+    "seconds": 345,
+    "team": "home",
+    "position": {
+     "x": 100,
+     "y": 0
+    },
+    "note": "",
+    "source": "human",
+    "approved": true,
+    "kind": "corner",
+    "result": "shot"
+   },
+   {
+    "id": "gol",
+    "type": "shot",
+    "seconds": 350,
+    "team": "home",
+    "position": {
+     "x": 85.5,
+     "y": 40
+    },
+    "note": "Dobitka\npo rogu",
+    "source": "human",
+    "approved": true,
+    "playerNumber": 7,
+    "result": "goal",
+    "setPieceId": "rozny"
+   },
+   {
+    "id": "strata",
+    "type": "dangerous-loss",
+    "seconds": 500,
+    "team": "away",
+    "position": {
+     "x": 20,
+     "y": 40
+    },
+    "note": "",
+    "source": "human",
+    "approved": true,
+    "playerNumber": 9,
+    "result": "shot"
+   },
+   {
+    "id": "samoboj",
+    "type": "shot",
+    "seconds": 2100,
+    "team": "away",
+    "position": {
+     "x": 95,
+     "y": 50
+    },
+    "note": "",
+    "source": "human",
+    "approved": true,
+    "playerNumber": null,
+    "result": "own-goal",
+    "setPieceId": null
+   }
+  ],
+  "coachNotes": "Dobry początek"
+ }
+}

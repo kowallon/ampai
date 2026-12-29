@@ -154,6 +154,28 @@ export function formatMatchTitle({ teams, score }: Pick<Match, 'teams' | 'score'
   return score.home === null || score.away === null ? names : `${names} ${score.home}:${score.away}`
 }
 
+/** Parts of a match, to say what differs between two versions of it. */
+export const MATCH_PART_LABELS: Record<Exclude<keyof Match, 'id' | 'formatVersion'>, string> = {
+  video: 'link do nagrania',
+  date: 'data',
+  competition: 'rozgrywki',
+  teams: 'drużyny i zawodnicy',
+  ownTeam: 'własna drużyna',
+  score: 'wynik',
+  halfMinutes: 'długość połowy',
+  pitch: 'wymiary boiska',
+  halves: 'czasy i kierunki połów',
+  breaks: 'przerwy w grze',
+  events: 'zdarzenia',
+  attacks: 'kluczowe akcje',
+  coachNotes: 'wnioski trenera',
+}
+
+/** "zdarzenia: 12, kluczowe akcje: 2", to tell two versions of one match apart. */
+export function describeContents({ events, attacks }: Pick<Match, 'events' | 'attacks'>): string {
+  return `zdarzenia: ${events.length}, kluczowe akcje: ${attacks.length}`
+}
+
 /** "1. połowa, minuta 20+1", or "poza grą" outside both halves. */
 export function describeMatchTime(
   match: Pick<Match, 'halves' | 'halfMinutes'>,

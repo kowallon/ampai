@@ -15,6 +15,7 @@ import { AttackForm } from './AttackForm'
 import { AttackList } from './AttackList'
 import { findShotOfAttack, releaseShot, removeAttack } from './attacks'
 import { getAssistPosition, pickPlace } from './assists'
+import { BackupControls } from './BackupControls'
 import { BreaksForm } from './BreaksForm'
 import { Field } from './Field'
 import { HalvesForm } from './HalvesForm'
@@ -65,6 +66,7 @@ export function MatchScreen({ id, unsavedRef }: MatchScreenProps) {
               Raport z meczu →
             </a>
           </div>
+          <BackupControls match={match} />
           <form className="link-row" onSubmit={reopenVideo}>
             <Field
               label="Link do nagrania na YouTube"

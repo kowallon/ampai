@@ -45,8 +45,11 @@ export function App() {
         <MatchScreen key={open.id} id={open.id} unsavedRef={unsavedRef} />
       ) : (
         <>
-          <p>Analiza meczów ampfutbolu dla trenerów. Pierwsza wersja jest w budowie.</p>
-          <MatchList onCreate={createAndOpen} />
+          <p>
+            Analiza meczów ampfutbolu dla trenerów. Mecze są zapisane tylko w tej przeglądarce,
+            dlatego po pracy pobierz plik z kopią. Możesz go też wczytać na innym komputerze.
+          </p>
+          <MatchList unsavedRef={unsavedRef} onCreate={createAndOpen} />
         </>
       )}
     </main>

@@ -320,6 +320,44 @@ legend {
   white-space: pre-line;
 }
 
+.backup {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.backup-reminder {
+  padding: 0.125rem 0.5rem;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--warning-back);
+  font-size: 0.875rem;
+}
+
+.backup-note {
+  flex-basis: 100%;
+  margin: 0;
+  color: var(--muted);
+}
+
+.import-question {
+  margin: 1rem 0;
+  padding: 0 1rem 1rem;
+  border: 1px solid var(--warning);
+  border-radius: var(--radius);
+  background: var(--warning-back);
+}
+
+.import-question dt {
+  font-weight: 600;
+}
+
+.import-question dd {
+  margin: 0 0 0.5rem;
+  overflow-wrap: anywhere;
+}
+
 .match-list {
   padding: 0;
   list-style: none;

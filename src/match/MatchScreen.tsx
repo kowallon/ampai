@@ -6,13 +6,14 @@ import { formatYouTubeLink, type VideoLink } from '../player/youtubeLink'
 import {
   editAttack,
   getDraftSeconds,
-  pickStart,
+  pickAttackPlace,
   startAttackOfShot,
   type AttackDraft,
 } from './attackDraft'
+import { AttackLegend, AttackPath } from './AttackDrawing'
 import { AttackForm } from './AttackForm'
 import { AttackList } from './AttackList'
-import { releaseShot, removeAttack } from './attacks'
+import { findShotOfAttack, releaseShot, removeAttack } from './attacks'
 import { getAssistPosition, pickPlace } from './assists'
 import { BreaksForm } from './BreaksForm'
 import { Field } from './Field'
@@ -154,13 +155,20 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
     player?.seekTo(seconds)
   }
 
-  /** The place marked on the pitch: of what is being described, or else of what is shown. */
+  /** The place of the event marked on the pitch: of what is being described, or else of what is shown. */
   const getMarked = () => {
     if (draft) return draft.position
-    if (attackDraft) return attackDraft.startPosition
-    if (shown) return getScreenPosition(match, shown)
-    return shownAttack ? convertAttack(match, shownAttack).startPosition : null
+    return shown && !attackDraft ? getScreenPosition(match, shown) : null
   }
+  /** The key action on the pitch, chosen in the same way and also as seen on the screen. */
+  const drawnAttack =
+    attackDraft ?? (!draft && shownAttack ? convertAttack(match, shownAttack) : null)
+  const attackEnd = attackDraft
+    ? attackDraft.endKind === 'shot' && attackDraft.shotId
+      ? { kind: attackDraft.endKind, shotId: attackDraft.shotId }
+      : null
+    : (shownAttack?.end ?? null)
+  const attackShot = drawnAttack && findShotOfAttack(match.events, { end: attackEnd })
   const describedSeconds = attackDraft
     ? getDraftSeconds(match, attackDraft)
     : (draft ?? shown)?.seconds ?? shownAttack?.startSeconds
@@ -197,9 +205,32 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
             onPick={
               draft
                 ? (position) => setDraft(pickPlace(draft, position))
-                : attackDraft && ((position) => setAttackDraft(pickStart(attackDraft, position)))
+                : attackDraft && ((position) => setAttackDraft(pickAttackPlace(attackDraft, position)))
             }
-          />
+          >
+            {drawnAttack && (
+              <AttackPath
+                size={match.pitch}
+                startPosition={drawnAttack.startPosition}
+                steps={drawnAttack.steps}
+                shot={
+                  attackShot && {
+                    position: getScreenPosition(match, attackShot),
+                    aim: getScreenAim(match, attackShot),
+                    result: attackShot.result,
+                  }
+                }
+                chosenIndex={attackDraft?.correctedIndex}
+                runFrom={attackDraft?.runFrom}
+              />
+            )}
+          </Pitch>
+          {drawnAttack && (
+            <AttackLegend
+              steps={drawnAttack.steps}
+              shotResults={attackShot ? [attackShot.result] : []}
+            />
+          )}
           <EventForm
             match={match}
             player={player}

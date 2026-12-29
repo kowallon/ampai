@@ -12,7 +12,7 @@ import { toMeters } from './pitchPosition'
 import { getAimPosition } from './shotAim'
 import { LANES, SECTOR_BORDERS, ZONES } from './statistics'
 
-const MARKER_RADIUS = 1.1
+export const SHOT_MARKER_RADIUS = 1.1
 /** From the least to the most important, so goals are drawn on top. */
 const RESULTS: Shot['result'][] = ['missed', 'blocked', 'saved', 'own-goal', 'goal']
 
@@ -78,7 +78,7 @@ export function ShotMap({ match, side, shots, showsAll, onShow }: ShotMapProps) 
                   {`${describeMatchTime(match, shot.seconds)} · ${describeAction(match, shot)}`}
                 </title>
                 {/* Easier to hit than the marker itself, especially with a finger. */}
-                <circle className="shot-target" r={MARKER_RADIUS * 1.6} />
+                <circle className="shot-target" r={SHOT_MARKER_RADIUS * 1.6} />
                 <ShotMarker result={shot.result} />
               </g>
             )
@@ -141,15 +141,15 @@ function AssistArrow({ match, shot }: { match: Match; shot: Shot }) {
   const from = toMeters(shot.assist.position, match.pitch)
   return (
     <>
-      <Arrow from={from} to={toMeters(shot.position, match.pitch)} markerRadius={MARKER_RADIUS} />
+      <Arrow from={from} to={toMeters(shot.position, match.pitch)} markerRadius={SHOT_MARKER_RADIUS} />
       <circle className="pitch-assist" cx={from.x} cy={from.y} r={0.6} />
     </>
   )
 }
 
 /** Every result has its own shape, so the map is readable in black and white too. */
-function ShotMarker({ result }: { result: Shot['result'] }) {
-  const r = MARKER_RADIUS
+export function ShotMarker({ result }: { result: Shot['result'] }) {
+  const r = SHOT_MARKER_RADIUS
   const className = `shot-${result}`
   switch (result) {
     case 'goal':

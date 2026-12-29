@@ -1,7 +1,8 @@
 import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
+import { findDifferentPass } from './assistHints'
 import { getMissingParts, sortAttacks } from './attacks'
 import type { Attack, Match } from './match'
-import { describeAttack, describeMatchTime } from './matchLabels'
+import { describeAttack, describeMatchTime, describePlayer } from './matchLabels'
 import { RemoveButton } from './RemoveButton'
 
 type AttackListProps = {
@@ -42,6 +43,7 @@ export function AttackList({
         {sortAttacks(match.attacks).map((attack) => {
           const description = describeAttack(match, attack)
           const missing = getMissingParts(attack)
+          const pass = findDifferentPass(match, attack)
           return (
             <li key={attack.id}>
               <button
@@ -76,6 +78,13 @@ export function AttackList({
               {missing.length > 0 && (
                 <p className="event-note">
                   <strong>Niedokończona.</strong> Brakuje: {missing.join(', ')}.
+                </p>
+              )}
+              {pass && (
+                <p className="event-note">
+                  Asysta zapisana przy golu różni się od ostatniego podania na rysunku (
+                  {describePlayer(pass.playerNumber)}). Jeśli to pomyłka, popraw gola albo
+                  rysunek.
                 </p>
               )}
               {attack.note && <p className="event-note">{attack.note}</p>}

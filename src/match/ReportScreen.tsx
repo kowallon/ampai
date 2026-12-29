@@ -15,6 +15,7 @@ import {
   getTeamName,
 } from './matchLabels'
 import { LoadMessage, SaveMessage } from './MatchStatus'
+import { ReportAttacks } from './ReportAttacks'
 import { ReportSection, type SectionState } from './ReportSection'
 import {
   AssistsTable,
@@ -72,6 +73,7 @@ const SECTION_IDS = [
   'set-pieces',
   'players',
   'assists',
+  'attacks',
   'highlights',
   'notes',
 ] as const
@@ -102,9 +104,13 @@ function Report({ match, onChange, children }: ReportProps) {
   // Everything below that belongs to a team goes through this list, so nothing hidden can stay.
   const sides = hidesRival ? [match.ownTeam] : [match.ownTeam, rival]
 
-  const show = (event: MatchEvent) => {
-    player?.seekTo(event.seconds)
+  const seek = (seconds: number) => {
+    player?.seekTo(seconds)
     videoRef.current?.scrollIntoView({ block: 'nearest' })
+  }
+
+  const show = (event: MatchEvent) => {
+    seek(event.seconds)
     if (event.type === 'shot') setShownShotId(event.id)
   }
 
@@ -188,6 +194,14 @@ function Report({ match, onChange, children }: ReportProps) {
       <ReportSection section={section('assists')} title="Skąd padały asysty">
         <TeamTables match={match} stats={stats} sides={sides} Table={AssistsTable} />
       </ReportSection>
+
+      <ReportAttacks
+        section={section('attacks')}
+        match={match}
+        sides={sides}
+        canSeek={player !== null}
+        onSeek={seek}
+      />
 
       <Highlights
         section={section('highlights')}

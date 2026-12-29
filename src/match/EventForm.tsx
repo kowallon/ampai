@@ -2,6 +2,7 @@ import { useEffect, useId, useRef, useState } from 'react'
 import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
 import { formatTime } from '../player/time'
 import type { PlayerCommands } from '../player/useYouTubePlayer'
+import { acceptAssistHint, getAssistHint } from './assistHints'
 import {
   getAssistKind,
   getAssistNumbers,
@@ -33,6 +34,7 @@ import {
   ASSIST_LABELS,
   describeEvent,
   describeMatchTime,
+  describePlayer,
   describeReleased,
   EVENT_LABELS,
   getTeamName,
@@ -361,9 +363,18 @@ function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
 
 function AssistFields({ match, draft, onDraft }: DraftFieldsProps) {
   const kind = getAssistKind(match, draft)
+  const hint = getAssistHint(match, draft)
 
   return (
     <>
+      {hint && (
+        <div className="confirm" role="note">
+          Ostatnie podanie na rysunku kluczowej akcji: {describePlayer(hint.playerNumber)}.
+          <button type="button" onClick={() => onDraft(acceptAssistHint(draft, hint))}>
+            Zapisz je jako asystę
+          </button>
+        </div>
+      )}
       <Choices
         label="Asysta?"
         options={toOptions(ASSIST_LABELS)}

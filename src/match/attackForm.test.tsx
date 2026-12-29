@@ -270,3 +270,59 @@ test('kliknięcie na liście przewija film do początku, a usunięcie wymaga pot
   await waitFor(async () => expect((await saved()).attacks).toEqual([]))
   expect((await saved()).events).toEqual([shot])
 })
+
+const goal: Shot = { ...shot, result: 'goal', assist: { kind: 'none' } }
+
+test('przebieg rysuje się kliknięciami, a Z i lista akcji nie gubią rysunku', async () => {
+  await open({ events: [shot], attacks: [{ ...attack, steps: [] }] })
+  click(attackList(), /^Popraw/)
+  clickPitch(50, 20)
+  choose(attackForm(), /^Zawodnik przy kroku: 1\. Podanie po ziemi/, '7')
+  choose(attackForm(), 'Kliknięcie w boisko dodaje', 'Podanie górą')
+  clickPitch(70, 60)
+  press('z')
+  expect(attackList().getByRole('button', { name: /^9:50/ })).toBeDisabled()
+  expect(eventList().getByRole('button', { name: /^10:00/ })).toBeDisabled()
+  clickPitch(5, 5)
+  click(attackForm(), 'Cofnij krok')
+
+  const steps = within(attackForm().getByRole('list', { name: 'Kroki akcji' }))
+  expect(steps.getAllByRole('listitem').map((item) => item.querySelector('span')?.textContent)).toEqual([
+    '1. Podanie po ziemi, nr 7',
+    '2. Podanie górą',
+  ])
+  click(steps, /^Popraw krok: 1/)
+  expect(attackForm().getByRole('button', { name: 'Cofnij krok' })).toBeDisabled()
+  clickPitch(40, 10)
+  click(attackForm(), 'Zakończ poprawianie kroku')
+  click(attackForm(), 'Zapisz akcję')
+  await expectAttacks([
+    {
+      startPosition: { x: 30, y: 40 },
+      steps: [
+        { kind: 'ground-pass', to: { x: 40, y: 10 }, playerNumber: 7 },
+        { kind: 'high-pass', to: { x: 70, y: 60 }, playerNumber: null },
+      ],
+    },
+  ])
+  expect((await saved()).events).toEqual([shot])
+})
+
+test('ostatnie podanie akcji jest podpowiedzią asysty, którą trener potwierdza przy golu', async () => {
+  await open({
+    events: [{ ...goal, playerNumber: null }],
+    attacks: [attack],
+  })
+  expect(attackList().getByRole('listitem')).toHaveTextContent('różni się od ostatniego podania na rysunku (nr 7)')
+  expect((await saved()).events).toMatchObject([{ assist: { kind: 'none' } }])
+
+  click(eventList(), /^Popraw/)
+  click(eventForm(), 'Zapisz je jako asystę')
+  click(eventForm(), 'Zapisz')
+  await waitFor(async () =>
+    expect((await saved()).events).toMatchObject([
+      { assist: { kind: 'pass', playerNumber: 7, position: { x: 30, y: 40 } } },
+    ]),
+  )
+  expect(attackList().getByRole('listitem')).not.toHaveTextContent('różni się')
+})

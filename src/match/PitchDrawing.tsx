@@ -64,7 +64,7 @@ export function PitchDrawing({
   )
 }
 
-type Point = { x: number; y: number }
+export type Point = { x: number; y: number }
 
 /** Drawn as if it pointed right, then turned. It ends at the edge of the marker of the shot. */
 export function Arrow({ from, to, markerRadius }: { from: Point; to: Point; markerRadius: number }) {

@@ -1,5 +1,5 @@
-import type { Attack, Match, MatchEvent, Shot } from './match'
-import type { EventDraft } from './matchEvents'
+import type { Attack, Match, MatchEvent, Shot, TeamSide } from './match'
+import { isGoal, type EventDraft } from './matchEvents'
 import type { Parsed } from './matchFields'
 import { findAttackProblem, findNewEventProblem } from './matchRules'
 
@@ -115,4 +115,28 @@ export function releaseShot(
       ? { ...attack, end: { kind: 'no-shot', seconds, reason: null } }
       : attack,
   )
+}
+
+/** Complete attacks of the shown teams, in the order of the match. */
+export function getReportAttacks(attacks: Attack[], sides: TeamSide[]): Attack[] {
+  return sortAttacks(attacks).filter(
+    (attack) =>
+      getMissingParts(attack).length === 0 && attack.team !== null && sides.includes(attack.team),
+  )
+}
+
+export type AttackFilter = 'all' | 'goal' | 'shot' | 'no-shot'
+
+/** Chooses attacks by their effect; "shot" means a shot without a goal. */
+export function filterAttacks(
+  events: MatchEvent[],
+  attacks: Attack[],
+  filter: AttackFilter,
+): Attack[] {
+  if (filter === 'all') return attacks
+  return attacks.filter((attack) => {
+    const shot = findShotOfAttack(events, attack)
+    if (!shot) return filter === 'no-shot'
+    return filter === (isGoal(shot) ? 'goal' : 'shot')
+  })
 }

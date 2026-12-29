@@ -1,4 +1,4 @@
-import type { MouseEvent } from 'react'
+import type { MouseEvent, ReactNode } from 'react'
 import type { Match, PitchPosition } from './match'
 import { getTeamName } from './matchLabels'
 import { Arrow, PitchDrawing, ShotLine } from './PitchDrawing'
@@ -17,9 +17,19 @@ type PitchProps = {
   aim?: PitchPosition | null
   /** Null when there is no event to mark, so a click does nothing. */
   onPick: ((position: PitchPosition) => void) | null
+  /** Anything else to draw, in meters, e.g. a key action. */
+  children?: ReactNode
 }
 
-export function Pitch({ match, half, position, assist = null, aim = null, onPick }: PitchProps) {
+export function Pitch({
+  match,
+  half,
+  position,
+  assist = null,
+  aim = null,
+  onPick,
+  children,
+}: PitchProps) {
   const homeName = getTeamName(match, 'home')
   const awayName = getTeamName(match, 'away')
   const [attacksRight, attacksLeft] =
@@ -57,6 +67,7 @@ export function Pitch({ match, half, position, assist = null, aim = null, onPick
         {marker && (
           <circle className="pitch-marker" cx={marker.x} cy={marker.y} r={MARKER_RADIUS} />
         )}
+        {children}
       </PitchDrawing>
     </section>
   )

@@ -3,7 +3,7 @@ import { StrictMode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import { FakePlayer, installFakeYouTube, removeFakeYouTube } from '../player/fakeYouTube'
-import { createMatch, type Match, type MatchEvent, type Shot } from './match'
+import { createMatch, type Attack, type Match, type MatchEvent, type Shot } from './match'
 import { loadMatch, saveMatch } from './matchStore'
 
 beforeEach(() => {
@@ -313,6 +313,7 @@ test('po otwarciu rozwinięte jest tylko porównanie, a drukują się tylko rozw
     ['Stałe fragmenty', 'false'],
     ['Zawodnicy', 'false'],
     ['Skąd padały asysty', 'false'],
+    ['Kluczowe akcje', 'false'],
     ['Gole i wyróżnione zdarzenia', 'false'],
     ['Wnioski trenera', 'false'],
   ])
@@ -342,4 +343,85 @@ test('zwinięcie sekcji nie kasuje filtrów mapy ani wniosków', async () => {
 
   expect(map('Czerwoni')).toHaveAccessibleName('Mapa strzałów, Czerwoni: Gol: 1')
   expect(notes()).toHaveValue('Szybciej')
+})
+
+const attack: Attack = {
+  id: 'akcja',
+  startSeconds: 590,
+  end: { kind: 'shot', shotId: 'gol' },
+  team: 'home',
+  startKind: 'recovery',
+  startPosition: { x: 30, y: 40 },
+  attackType: 'counter',
+  steps: [{ kind: 'ground-pass', to: { x: 60, y: 30 }, playerNumber: 7 }],
+  note: 'Szybki odbiór',
+  source: 'human',
+  approved: true,
+}
+const attacks: Attack[] = [
+  {
+    ...attack,
+    id: 'rywal',
+    startSeconds: 2200,
+    team: 'away',
+    end: { kind: 'no-shot', seconds: 2210, reason: 'loss' },
+    steps: [],
+    note: '',
+  },
+  attack,
+  { ...attack, id: 'trwa', startSeconds: 800, end: null },
+]
+const attackCards = () => region('Kluczowe akcje').queryAllByRole('button', { name: /połowa, minuta/ })
+
+test('kluczowe akcje są w kolejności meczu, z linkiem i przebiegiem, bez niedokończonych', async () => {
+  await openExpanded({ attacks })
+  expect(attackCards().map((card) => card.textContent)).toEqual([
+    '1. połowa, minuta 6 · Czerwoni · Odbiór · Kontratak · Strzał: Gol',
+    '2. połowa, minuta 23 · Niebiescy · Odbiór · Kontratak · Bez strzału (strata)',
+  ])
+  const section = region('Kluczowe akcje')
+  expect(section.getByText('Szybki odbiór')).toBeInTheDocument()
+  expect(section.getByText(/^Niedokończone akcje.*: 1\./)).toBeInTheDocument()
+  expect(section.getByRole('link', { name: 'YouTube 9:50' })).toHaveAttribute(
+    'href',
+    'https://www.youtube.com/watch?v=abc_DEF-123&t=590s',
+  )
+  expect(
+    section.getByRole('img', { name: 'Przebieg akcji: początek; 1. Podanie po ziemi, nr 7; strzał: Gol' }),
+  ).toBeInTheDocument()
+
+  await waitFor(() => expect(FakePlayer.last.destroyed).toBe(false))
+  FakePlayer.last.ready()
+  fireEvent.click(attackCards()[0]!)
+  expect(FakePlayer.last.seeks).toEqual([590])
+})
+
+test('wybór efektu i ukrycie rywala działają też w druku, a mapy drukują się na życzenie', async () => {
+  await openExpanded({ attacks })
+  filter('Efekt akcji', 'Bez strzału')
+  expect(attackCards()).toHaveLength(1)
+  const status = region('Kluczowe akcje').getByRole('status')
+  expect(status).toHaveTextContent('Efekt akcji: Bez strzału. Pokazane: 1 z 2.')
+  expect(status.closest('.no-print, .hint')).toBeNull()
+  filter('Efekt akcji', 'Wszystkie')
+
+  const isMapPrinted = () =>
+    region('Kluczowe akcje').getAllByRole('img', { name: /^Przebieg/ })[0]!.closest('.no-print') === null
+  expect(isMapPrinted()).toBe(false)
+  fireEvent.click(screen.getByRole('checkbox', { name: 'Drukuj mapy akcji' }))
+  expect(isMapPrinted()).toBe(true)
+
+  fireEvent.click(screen.getByRole('checkbox', { name: /^Ukryj dane rywala/ }))
+  expect(attackCards()).toHaveLength(1)
+  expect(screen.getByRole('region', { name: 'Kluczowe akcje' })).not.toHaveTextContent('Niebiescy')
+})
+
+test('kluczowe akcje nie zmieniają tabel raportu', async () => {
+  const tables = () => screen.getAllByRole('table').map((table) => table.textContent)
+  await openExpanded()
+  const before = tables()
+  expect(region('Kluczowe akcje').getByText(/^Nie ma dokończonych akcji/)).toBeInTheDocument()
+  cleanup()
+  await openExpanded({ attacks })
+  expect(tables()).toEqual(before)
 })

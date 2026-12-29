@@ -1,7 +1,16 @@
 import { formatTime, parseTime } from '../player/time'
 import { findAttackOfShot, findShotOfAttack } from './attacks'
+import { createStep, getDrawnSteps, getStepEnd } from './attackSteps'
 import { convertAttack } from './eventPlaces'
-import type { Attack, AttackEnd, Match, PitchPosition, Shot, TeamSide } from './match'
+import type {
+  Attack,
+  AttackEnd,
+  AttackStep,
+  Match,
+  PitchPosition,
+  Shot,
+  TeamSide,
+} from './match'
 import { sortEvents } from './matchEvents'
 import type { Parsed } from './matchFields'
 import { findAttackProblem, findNewEventProblem } from './matchRules'
@@ -25,7 +34,18 @@ export type AttackDraft = Pick<
   endKind: AttackEnd['kind'] | 'running'
   shotId: string | null
   endReason: Extract<AttackEnd, { kind: 'no-shot' }>['reason']
+  /** What the next click on the pitch marks; read it with getAttackPick. */
+  pickTarget: AttackPick
+  /** The first of the two clicks of a run without the ball. */
+  runFrom: PitchPosition | null
+  /** The step that the next click changes. Null means that it adds a new one. */
+  correctedIndex: number | null
 }
+
+export type AttackPick = 'start' | AttackStep['kind']
+
+/** The most common step, so drawing can start without choosing anything. */
+const NO_DRAWING = { pickTarget: 'ground-pass', runFrom: null, correctedIndex: null } as const
 
 export function editAttack(match: Match, attack: Attack): AttackDraft {
   const { team, startKind, startPosition, attackType, steps, note } = convertAttack(match, attack)
@@ -43,6 +63,7 @@ export function editAttack(match: Match, attack: Attack): AttackDraft {
     endKind: end?.kind ?? 'running',
     shotId: end?.kind === 'shot' ? end.shotId : null,
     endReason: end?.kind === 'no-shot' ? end.reason : null,
+    ...NO_DRAWING,
   }
 }
 
@@ -61,6 +82,7 @@ export function startAttackOfShot(shot: Shot): AttackDraft {
     endKind: 'shot',
     shotId: shot.id,
     endReason: null,
+    ...NO_DRAWING,
   }
 }
 
@@ -118,6 +140,9 @@ export function createAttack(match: Match, draft: AttackDraft, newId: string): P
   if (!team && startPosition) {
     return { error: 'Wybierz drużynę. Bez niej nie wiadomo, w którą stronę szła akcja.' }
   }
+  if (draft.runFrom) {
+    return { error: 'Ruch bez piłki nie ma końca. Kliknij go na boisku albo wybierz „Cofnij krok”.' }
+  }
   const shot = findShotOfAttack(match.events, { end: end.value })
   if (shot && shot.team !== team) return { error: 'Ten strzał oddała druga drużyna.' }
 
@@ -148,6 +173,93 @@ export function createAttack(match: Match, draft: AttackDraft, newId: string): P
 /** Marks the start of the attack on the pitch. */
 export function pickStart(draft: AttackDraft, startPosition: PitchPosition): AttackDraft {
   return { ...draft, startPosition }
+}
+
+/** Every step starts where the ball is, so the start of the attack always comes first. */
+export function getAttackPick({ startPosition, pickTarget }: AttackDraft): AttackPick {
+  return startPosition ? pickTarget : 'start'
+}
+
+/** Chooses what the next click marks. While a step is being corrected, it changes its kind. */
+export function setAttackPick(draft: AttackDraft, pickTarget: AttackPick): AttackDraft {
+  const { correctedIndex: index, steps } = draft
+  const next = { ...draft, pickTarget, runFrom: null }
+  if (index === null) return next
+  if (pickTarget === 'start') return { ...next, correctedIndex: null }
+  const step = steps[index]!
+  if (step.kind === pickTarget) return next
+  const ball = getBallPlace(draft, index)
+  const changed = createStep(pickTarget, ball, getStepEnd(step), step.playerNumber)
+  return { ...next, steps: steps.with(index, changed) }
+}
+
+/** Uses a click on the pitch: marks the start, adds a step or changes the corrected one. */
+export function pickAttackPlace(draft: AttackDraft, position: PitchPosition): AttackDraft {
+  const target = getAttackPick(draft)
+  if (target === 'start') return { ...pickStart(draft, position), ...NO_DRAWING }
+  if (target === 'run' && !draft.runFrom) return { ...draft, runFrom: position }
+
+  const { correctedIndex: index, steps } = draft
+  const playerNumber = index === null ? null : steps[index]!.playerNumber
+  const step = createStep(target, draft.runFrom ?? position, position, playerNumber)
+  return {
+    ...draft,
+    runFrom: null,
+    steps: index === null ? [...steps, step] : steps.with(index, step),
+  }
+}
+
+/** Takes back the last click that drew something. */
+export function undoStep(draft: AttackDraft): AttackDraft {
+  if (draft.runFrom) return { ...draft, runFrom: null }
+  return { ...draft, steps: draft.steps.slice(0, -1), correctedIndex: null }
+}
+
+export function correctStep(draft: AttackDraft, index: number): AttackDraft {
+  return {
+    ...draft,
+    correctedIndex: index,
+    pickTarget: draft.steps[index]!.kind,
+    runFrom: null,
+  }
+}
+
+export function finishCorrection(draft: AttackDraft): AttackDraft {
+  return { ...draft, correctedIndex: null, runFrom: null }
+}
+
+/** The next step then starts where the previous one ends, because its start is not saved. */
+export function removeStep(draft: AttackDraft, index: number): AttackDraft {
+  return finishCorrection({ ...draft, steps: draft.steps.toSpliced(index, 1) })
+}
+
+/** The step that the question about the player is about: the corrected or the last one. */
+export function getDescribedStep({ steps, correctedIndex }: AttackDraft): number | null {
+  return correctedIndex ?? (steps.length > 0 ? steps.length - 1 : null)
+}
+
+/** The second choice of the same number takes it back, because the player is not required. */
+export function setStepPlayer(draft: AttackDraft, playerNumber: number): AttackDraft {
+  const index = getDescribedStep(draft)
+  if (index === null) return draft
+  const step = draft.steps[index]!
+  const next = step.playerNumber === playerNumber ? null : playerNumber
+  return { ...draft, steps: draft.steps.with(index, { ...step, playerNumber: next }) }
+}
+
+/** The saved number stays available even when it is no longer on the list of players. */
+export function getStepPlayerNumbers(match: Match, draft: AttackDraft): number[] {
+  const index = getDescribedStep(draft)
+  if (index === null || !draft.team) return []
+  const numbers = match.teams[draft.team].players.map(({ number }) => number)
+  const saved = draft.steps[index]!.playerNumber
+  return saved === null || numbers.includes(saved) ? numbers : [...numbers, saved]
+}
+
+/** Where the ball is just before the step. */
+function getBallPlace({ startPosition, steps }: AttackDraft, index: number): PitchPosition {
+  const before = getDrawnSteps({ startPosition, steps: steps.slice(0, index) })
+  return before.findLast(({ kind }) => kind !== 'run')?.to ?? startPosition!
 }
 
 function readEnd({ endKind, endText, endReason, shotId }: AttackDraft): Parsed<AttackEnd | null> {

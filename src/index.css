@@ -294,6 +294,7 @@ legend {
 
 /* Still worth reading when they cannot be clicked: a report without a video and the star of a goal. */
 .highlights .event-show:disabled,
+.attack-cards .event-show:disabled,
 .event-star[aria-pressed='true']:disabled {
   opacity: 1;
 }
@@ -423,6 +424,58 @@ legend {
   stroke-dasharray: 1 0.7;
 }
 
+/* Steps of a key action differ in shape, so they are readable in black and white too. */
+.attack-line {
+  fill: none;
+  stroke: var(--pitch-line);
+  stroke-width: 0.45;
+}
+
+.attack-run {
+  stroke-width: 0.6;
+  stroke-linecap: round;
+  stroke-dasharray: 0 1.2;
+}
+
+.attack-head,
+.attack-dot,
+.attack-start,
+.attack-run-start {
+  fill: var(--pitch-line);
+}
+
+.attack-recovery {
+  fill: var(--pitch-line);
+  stroke: var(--pitch-ink);
+  stroke-width: 0.3;
+}
+
+.attack-number circle {
+  fill: var(--pitch-ink);
+}
+
+.attack-number text {
+  fill: var(--pitch-line);
+  font-size: 1.7px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.attack-step-chosen .attack-line {
+  stroke: var(--mark);
+}
+
+.attack-step-chosen .attack-head,
+.attack-step-chosen .attack-dot,
+.attack-step-chosen .attack-recovery,
+.attack-step-chosen circle {
+  fill: var(--mark);
+}
+
+.attack-step-chosen text {
+  fill: var(--pitch-ink);
+}
+
 .goal {
   display: block;
   width: 100%;
@@ -457,6 +510,20 @@ legend {
   fill: var(--mark);
   stroke: var(--pitch-ink);
   stroke-width: 0.75;
+}
+
+.step-list {
+  max-height: 14rem;
+}
+
+.step-list [aria-current] {
+  background: var(--chosen);
+  color: var(--on-chosen);
+}
+
+.step-text {
+  flex: 1 1 10rem;
+  overflow-wrap: anywhere;
 }
 
 .pitch-directions {
@@ -697,6 +764,10 @@ legend {
   background: var(--grass);
 }
 
+.legend-step {
+  width: 2.5rem;
+}
+
 .shot-goal,
 .shot-own-goal {
   fill: var(--mark);
@@ -730,6 +801,44 @@ legend {
   gap: 0.25rem 1rem;
   padding: 0.25rem 0;
   border-bottom: 1px solid var(--border);
+}
+
+.attack-cards {
+  display: grid;
+  grid-template-columns: repeat(auto-fill, minmax(min(20rem, 100%), 1fr));
+  gap: 1rem 1.5rem;
+  margin: 1rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+/* The drawing is at the bottom, so drawings in one row are level. */
+.attack-cards li {
+  display: flex;
+  flex-direction: column;
+  align-items: flex-start;
+  gap: 0.25rem;
+  min-width: 0;
+}
+
+.attack-cards li > div {
+  width: 100%;
+  margin-top: auto;
+}
+
+.attack-cards .event-show {
+  text-align: left;
+  overflow-wrap: anywhere;
+}
+
+/* In a column the basis would be the height, and the texts would overlap. */
+.attack-cards .event-note {
+  flex-basis: auto;
+}
+
+.attack-cards a,
+.attack-cards .event-note {
+  padding: 0 0.75rem;
 }
 
 .coach-notes {
@@ -826,7 +935,8 @@ legend {
   /* A heading must not stay on the previous page; only the list of events may be split. */
   .report section:not(.report-events),
   .report tr,
-  .highlights li {
+  .highlights li,
+  .attack-cards li {
     break-inside: avoid;
   }
 
@@ -836,6 +946,17 @@ legend {
 
   .highlights li {
     padding: 0.1rem 0;
+  }
+
+  .attack-cards {
+    grid-template-columns: 1fr 1fr;
+    gap: 0.5rem 1.5rem;
+    margin-top: 0.25rem;
+  }
+
+  .attack-cards a,
+  .attack-cards .event-note {
+    padding: 0;
   }
 
   .highlights .print-only {

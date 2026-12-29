@@ -5,6 +5,7 @@ import type { PlayerCommands } from '../player/useYouTubePlayer'
 import {
   createAttack,
   editAttack,
+  getAttackPick,
   getShotOptions,
   setAttackShot,
   setAttackTeam,
@@ -17,6 +18,7 @@ import {
   ATTACK_END_LABELS,
   ATTACK_REASON_LABELS,
   ATTACK_START_LABELS,
+  ATTACK_STEP_LABELS,
   ATTACK_TYPE_LABELS,
   describeAttack,
   describeEvent,
@@ -24,6 +26,7 @@ import {
   toOptions,
 } from './matchLabels'
 import { RemoveButton } from './RemoveButton'
+import { StepFields } from './StepFields'
 import { TimeField } from './TimeFields'
 import { useKeyShortcuts } from './useKeyShortcuts'
 
@@ -125,10 +128,10 @@ export function AttackForm({
           {draft.startText
             ? 'Opisujesz kluczową akcję. '
             : 'Cofnij film do początku akcji i kliknij „Ustaw początek”. '}
-          {draft.startPosition
-            ? 'Miejsce początku zaznaczone.'
-            : 'Kliknij na boisku miejsce, w którym akcja się zaczęła.'}
+          {describePick(draft)}
         </p>
+        {/* Right below the pitch, because the coach uses both by turns. */}
+        {draft.startPosition && <StepFields match={match} draft={draft} onDraft={onDraft} />}
         <AttackFields match={match} player={player} draft={draft} onDraft={onDraft} />
         {triedToSave && created && 'error' in created && (
           <p className="error" role="alert">
@@ -202,6 +205,19 @@ export function AttackForm({
       </p>
     </section>
   )
+}
+
+/** Says what the next click on the pitch will do. */
+function describePick(draft: AttackDraft): string {
+  const target = getAttackPick(draft)
+  if (target === 'start') return 'Kliknij na boisku miejsce, w którym akcja się zaczęła.'
+  if (target === 'run') {
+    return draft.runFrom
+      ? 'Kliknij, dokąd pobiegł zawodnik bez piłki.'
+      : 'Kliknij, skąd ruszył zawodnik bez piłki, a potem dokąd pobiegł.'
+  }
+  const place = target === 'recovery' ? 'gdzie drużyna odebrała piłkę' : 'dokąd poszła piłka'
+  return `${ATTACK_STEP_LABELS[target]}: kliknij, ${place}.`
 }
 
 type AttackFieldsProps = {

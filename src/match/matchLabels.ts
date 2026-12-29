@@ -1,8 +1,9 @@
-import { findShotOfAttack } from './attacks'
+import { findShotOfAttack, type AttackFilter } from './attacks'
 import type {
   Assist,
   Attack,
   AttackEnd,
+  AttackStep,
   DangerousLoss,
   Match,
   MatchEvent,
@@ -123,6 +124,21 @@ export const ATTACK_REASON_LABELS: Record<NoShotReason, string> = {
   other: 'Inne',
 }
 
+export const ATTACK_FILTER_LABELS: Record<AttackFilter, string> = {
+  all: 'Wszystkie',
+  goal: 'Gole',
+  shot: 'Strzały bez gola',
+  'no-shot': 'Bez strzału',
+}
+
+export const ATTACK_STEP_LABELS: Record<AttackStep['kind'], string> = {
+  'ground-pass': 'Podanie po ziemi',
+  'high-pass': 'Podanie górą',
+  dribble: 'Prowadzenie piłki',
+  recovery: 'Odbiór',
+  run: 'Ruch bez piłki',
+}
+
 /** Labels as options for Choices, in the order in which they are written here. */
 export function toOptions<Value extends string>(labels: Record<Value, string>): [Value, string][] {
   return Object.entries(labels) as [Value, string][]
@@ -163,14 +179,30 @@ export function describeAction(match: Pick<Match, 'teams'>, event: MatchEvent): 
 
 /** "9:50 · Czerwoni · Odbiór · Kontratak · Strzał: Gol"; parts not filled in are left out. */
 export function describeAttack(match: Pick<Match, 'teams' | 'events'>, attack: Attack): string {
-  const { startSeconds, team, startKind, attackType } = attack
+  return `${formatTime(attack.startSeconds)} · ${describeAttackDetails(match, attack)}`
+}
+
+/** The same without the time, for places that show it separately. */
+export function describeAttackDetails(
+  match: Pick<Match, 'teams' | 'events'>,
+  attack: Attack,
+): string {
+  const { team, startKind, attackType } = attack
   return [
-    formatTime(startSeconds),
     ...(team ? [getTeamName(match, team)] : []),
     ...(startKind ? [ATTACK_START_LABELS[startKind]] : []),
     ...(attackType ? [ATTACK_TYPE_LABELS[attackType]] : []),
     describeAttackEnd(match, attack),
   ].join(' · ')
+}
+
+/** "2. Podanie górą, nr 7"; a run without the ball has no number of its own. */
+export function describeStep({ kind, playerNumber }: AttackStep, number: number | null): string {
+  return (
+    (number === null ? '' : `${number}. `) +
+    ATTACK_STEP_LABELS[kind] +
+    (playerNumber === null ? '' : `, ${describePlayer(playerNumber)}`)
+  )
 }
 
 /** What happens to the attack when it loses its shot. */
@@ -209,7 +241,7 @@ function describeAssist(assist: Assist | null): string {
   return assist.kind === 'none' ? 'bez asysty' : `asysta: ${describePlayer(assist.playerNumber)}`
 }
 
-function describePlayer(number: number | null): string {
+export function describePlayer(number: number | null): string {
   return number === null ? 'nieznany zawodnik' : `nr ${number}`
 }
 

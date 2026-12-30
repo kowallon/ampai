@@ -12,7 +12,7 @@ const step = (kind: 'ground-pass' | 'high-pass' | 'dribble', x: number, y: numbe
 })
 
 function draw(steps: AttackStep[], position = { x: 90, y: 50 }) {
-  const shot = { position, aim: null, result: 'goal' } as const
+  const shot = { position, aim: null, result: 'goal', playerNumber: 9 } as const
   const { container } = render(
     <svg>
       <AttackPath size={size} startPosition={start} steps={steps} shot={shot} />
@@ -44,7 +44,9 @@ test.each(['ground-pass', 'high-pass', 'dribble'] as const)(
   (kind) => {
     const container = draw([step(kind, 50, 50), step(kind, 50.5, 50), step(kind, 53, 50), step(kind, 55, 51)])
     expect(container.innerHTML).not.toMatch(/NaN|Infinity/)
-    expect(container.querySelectorAll('[data-kind] > *')).toHaveLength(4)
+    expect(container.querySelectorAll('[data-kind] > :not(title)')).toHaveLength(4)
+    // Even without an arrow the coach can point at every step.
+    expect(container.querySelectorAll('[data-kind] .attack-target')).toHaveLength(4)
     expect(container.querySelectorAll('text')).toHaveLength(4)
   },
 )
@@ -74,6 +76,21 @@ test('łuk podania górą przy linii bocznej wygina się do środka boiska', () 
     expect(Math.sign(Number(bend))).toBe(sign)
     unmount()
   }
+})
+
+test('najechanie na krok, jego numer albo strzał mówi, kto to zrobił', () => {
+  const container = draw([
+    { ...step('high-pass', 80, 50), playerNumber: 7 } as AttackStep,
+    { kind: 'run', from: { x: 10, y: 10 }, to: { x: 30, y: 10 }, playerNumber: 4 },
+    step('dribble', 90, 50),
+  ])
+  const titles = (selector: string) =>
+    [...container.querySelectorAll(`${selector} > title`)].map((title) => title.textContent)
+  const pass = '1. Podanie górą, nr 7'
+  const dribble = '2. Prowadzenie piłki, zawodnik nieuzupełniony'
+  expect(titles('[data-kind]')).toEqual([pass, 'Ruch bez piłki, nr 4', dribble])
+  expect(titles('.attack-number')).toEqual([pass, dribble])
+  expect(titles('.attack-shot')).toEqual(['Strzał: Gol, nr 9'])
 })
 
 test('legenda wyjaśnia tylko użyte znaki', () => {

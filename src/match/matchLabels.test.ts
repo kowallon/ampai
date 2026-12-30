@@ -1,6 +1,6 @@
 import { expect, test } from 'vitest'
 import { createMatch } from './match'
-import { formatDate, formatMatchTitle, getToday } from './matchLabels'
+import { describeAttackShot, formatDate, formatMatchTitle, getToday } from './matchLabels'
 
 test('tytuł meczu bez nazw i wyniku jest czytelny', () => {
   expect(formatMatchTitle(createMatch('mecz-1', '2026-12-28'))).toBe('Gospodarze – Goście')
@@ -23,4 +23,10 @@ test('data jest zapisana po polsku', () => {
 
 test('dzisiejsza data pochodzi z lokalnego czasu, także tuż po północy', () => {
   expect(getToday(new Date(2026, 0, 5, 0, 1))).toBe('2026-01-05')
+})
+
+test('strzał kończący akcję ma strzelca, a samobój nie', () => {
+  expect(describeAttackShot({ result: 'saved', playerNumber: 9 })).toBe('Strzał: Obroniony, nr 9')
+  expect(describeAttackShot({ result: 'goal', playerNumber: null })).toBe('Strzał: Gol, nieznany zawodnik')
+  expect(describeAttackShot({ result: 'own-goal', playerNumber: null })).toBe('Samobój rywala')
 })

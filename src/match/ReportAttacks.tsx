@@ -2,7 +2,7 @@ import { useState } from 'react'
 import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
 import { formatTime } from '../player/time'
 import { formatYouTubeLink } from '../player/youtubeLink'
-import { AttackLegend, AttackPath } from './AttackDrawing'
+import { AttackLegend, AttackPath, getPointHandlers, type AttackPart } from './AttackDrawing'
 import {
   filterAttacks,
   findShotOfAttack,
@@ -16,9 +16,9 @@ import type { Attack, Match, TeamSide } from './match'
 import {
   ATTACK_FILTER_LABELS,
   describeAttackDetails,
+  describeAttackShot,
   describeMatchTime,
-  describeStep,
-  SHOT_RESULT_LABELS,
+  describeStepWithPlayer,
   toOptions,
 } from './matchLabels'
 import { PitchDrawing } from './PitchDrawing'
@@ -39,14 +39,12 @@ type ReportAttacksProps = {
  */
 export function ReportAttacks({ section, match, sides, canSeek, onSeek }: ReportAttacksProps) {
   const [filter, setFilter] = useState<AttackFilter>('all')
-  const [printsMaps, setPrintsMaps] = useState(false)
   const attacks = getReportAttacks(match.attacks, sides)
   const visible = filterAttacks(match.events, attacks, filter)
   const unfinished = match.attacks.filter(
     (attack) =>
       getMissingParts(attack).length > 0 && (!attack.team || sides.includes(attack.team)),
   ).length
-  const mapClass = printsMaps ? '' : 'no-print'
 
   return (
     <ReportSection
@@ -58,7 +56,7 @@ export function ReportAttacks({ section, match, sides, canSeek, onSeek }: Report
       <p className="hint no-print">
         {attacks.length === 0
           ? 'Nie ma dokończonych akcji. Zaznaczysz je na ekranie meczu klawiszem A.'
-          : 'Przykłady wybrane przez trenera, a nie wszystkie ataki. Każda drużyna atakuje w prawo. Kliknij akcję, aby przewinąć film do jej początku.'}
+          : 'Przykłady wybrane przez trenera, a nie wszystkie ataki. Każda drużyna atakuje w prawo. Kliknij akcję, aby przewinąć film do jej początku, a krok na rysunku lub liście, aby go wyróżnić.'}
       </p>
       {unfinished > 0 && (
         <p className="hint no-print">
@@ -75,14 +73,6 @@ export function ReportAttacks({ section, match, sides, canSeek, onSeek }: Report
               chosen={filter}
               onChoose={setFilter}
             />
-            <label className="checkbox">
-              <input
-                type="checkbox"
-                checked={printsMaps}
-                onChange={(event) => setPrintsMaps(event.target.checked)}
-              />
-              Drukuj mapy akcji
-            </label>
           </div>
           {/* Stays on paper, so nobody takes a part of the list for the whole. */}
           {filter !== 'all' && (
@@ -93,7 +83,6 @@ export function ReportAttacks({ section, match, sides, canSeek, onSeek }: Report
           )}
           {visible.length > 0 && (
             <AttackLegend
-              className={mapClass}
               steps={visible.flatMap(({ steps }) => steps)}
               shotResults={visible.flatMap(
                 (attack) => findShotOfAttack(match.events, attack)?.result ?? [],
@@ -106,7 +95,6 @@ export function ReportAttacks({ section, match, sides, canSeek, onSeek }: Report
                 key={attack.id}
                 match={match}
                 attack={attack}
-                mapClass={mapClass}
                 onSeek={canSeek ? onSeek : null}
               />
             ))}
@@ -120,19 +108,22 @@ export function ReportAttacks({ section, match, sides, canSeek, onSeek }: Report
 type AttackCardProps = {
   match: Match
   attack: Attack
-  mapClass: string
   /** Null until the video is ready. */
   onSeek: ((seconds: number) => void) | null
 }
 
-function AttackCard({ match, attack, mapClass, onSeek }: AttackCardProps) {
+function AttackCard({ match, attack, onSeek }: AttackCardProps) {
+  /** Pointed at on the drawing or on the list, and marked on both. */
+  const [pointed, setPointed] = useState<AttackPart | null>(null)
   const { startSeconds, startPosition, steps, note } = attack
   const text = `${describeMatchTime(match, startSeconds)} · ${describeAttackDetails(match, attack)}`
   const shot = findShotOfAttack(match.events, attack)
-  const path = [
-    'początek',
-    ...getDrawnSteps(attack).map(({ number }, index) => describeStep(steps[index]!, number)),
-    ...(shot ? [`strzał: ${SHOT_RESULT_LABELS[shot.result]}`] : []),
+  const parts: { part: AttackPart; label: string }[] = [
+    ...getDrawnSteps(attack).map(({ number }, index) => ({
+      part: index,
+      label: describeStepWithPlayer(steps[index]!, number),
+    })),
+    ...(shot ? [{ part: 'shot' as const, label: describeAttackShot(shot) }] : []),
   ]
 
   return (
@@ -157,8 +148,15 @@ function AttackCard({ match, attack, mapClass, onSeek }: AttackCardProps) {
       )}
       {note && <p className="event-note">{note}</p>}
       {/* Drawn exactly as saved, so the team attacks right in both halves. */}
-      <div className={mapClass}>
-        <PitchDrawing size={match.pitch} label={`Przebieg akcji: ${path.join('; ')}`}>
+      <div>
+        <PitchDrawing
+          size={match.pitch}
+          label={
+            parts.length > 0
+              ? 'Przebieg akcji, opisany na liście pod rysunkiem'
+              : 'Przebieg akcji: tylko początek'
+          }
+        >
           <AttackPath
             size={match.pitch}
             startPosition={startPosition}
@@ -168,10 +166,27 @@ function AttackCard({ match, attack, mapClass, onSeek }: AttackCardProps) {
                 position: shot.position,
                 aim: shot.aim === null ? null : getAimPosition(shot.aim, match.pitch),
                 result: shot.result,
+                playerNumber: shot.playerNumber,
               }
             }
+            chosenPart={pointed}
+            onPoint={setPointed}
           />
         </PitchDrawing>
+        {/* On paper and on a phone there is nothing to hover over. */}
+        {parts.length > 0 && (
+          <ul className="attack-parts" aria-label="Kroki akcji">
+            {parts.map(({ part, label }) => (
+              <li
+                key={part}
+                className={part === pointed ? 'attack-part-chosen' : undefined}
+                {...getPointHandlers(part, setPointed)}
+              >
+                {label}
+              </li>
+            ))}
+          </ul>
+        )}
       </div>
     </li>
   )

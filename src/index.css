@@ -514,6 +514,26 @@ legend {
   fill: var(--pitch-ink);
 }
 
+.attack-target {
+  fill: none;
+  stroke: transparent;
+  pointer-events: stroke;
+}
+
+circle.attack-target {
+  pointer-events: all;
+}
+
+/* The marker of a goal already has the color of a chosen step, so the shot gets a ring. */
+.attack-shot-ring {
+  fill: transparent;
+}
+
+.attack-shot-chosen .attack-shot-ring {
+  stroke: var(--pitch-line);
+  stroke-width: 0.4;
+}
+
 .goal {
   display: block;
   width: 100%;
@@ -850,8 +870,7 @@ legend {
   list-style: none;
 }
 
-/* The drawing is at the bottom, so drawings in one row are level. */
-.attack-cards li {
+.attack-cards > li {
   display: flex;
   flex-direction: column;
   align-items: flex-start;
@@ -859,9 +878,24 @@ legend {
   min-width: 0;
 }
 
-.attack-cards li > div {
+.attack-cards > li > div {
   width: 100%;
-  margin-top: auto;
+}
+
+.attack-parts {
+  margin: 0.25rem 0 0;
+  padding: 0;
+  list-style: none;
+}
+
+.attack-parts li {
+  padding: 0.125rem 0.75rem;
+  border-radius: 0.25rem;
+}
+
+.attack-part-chosen {
+  background: var(--chosen);
+  color: var(--on-chosen);
 }
 
 .attack-cards .event-show {
@@ -974,7 +1008,7 @@ legend {
   .report section:not(.report-events),
   .report tr,
   .highlights li,
-  .attack-cards li {
+  .attack-cards > li {
     break-inside: avoid;
   }
 
@@ -993,7 +1027,8 @@ legend {
   }
 
   .attack-cards a,
-  .attack-cards .event-note {
+  .attack-cards .event-note,
+  .attack-parts li {
     padding: 0;
   }
 

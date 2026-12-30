@@ -220,9 +220,10 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
                     position: getScreenPosition(match, attackShot),
                     aim: getScreenAim(match, attackShot),
                     result: attackShot.result,
+                    playerNumber: attackShot.playerNumber,
                   }
                 }
-                chosenIndex={attackDraft?.correctedIndex}
+                chosenPart={attackDraft?.correctedIndex}
                 runFrom={attackDraft?.runFrom}
               />
             )}

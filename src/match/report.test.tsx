@@ -386,9 +386,13 @@ test('kluczowe akcje są w kolejności meczu, z linkiem i przebiegiem, bez niedo
     'href',
     'https://www.youtube.com/watch?v=abc_DEF-123&t=590s',
   )
-  expect(
-    section.getByRole('img', { name: 'Przebieg akcji: początek; 1. Podanie po ziemi, nr 7; strzał: Gol' }),
-  ).toBeInTheDocument()
+  expect(section.getAllByRole('img', { name: /^Przebieg akcji/ })).toHaveLength(2)
+  // The attack without steps and a shot has nothing to list.
+  const list = within(section.getByRole('list', { name: 'Kroki akcji' }))
+  expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual([
+    '1. Podanie po ziemi, nr 7',
+    'Strzał: Gol, nr 7',
+  ])
 
   await waitFor(() => expect(FakePlayer.last.destroyed).toBe(false))
   FakePlayer.last.ready()
@@ -396,7 +400,7 @@ test('kluczowe akcje są w kolejności meczu, z linkiem i przebiegiem, bez niedo
   expect(FakePlayer.last.seeks).toEqual([590])
 })
 
-test('wybór efektu i ukrycie rywala działają też w druku, a mapy drukują się na życzenie', async () => {
+test('wybór efektu i ukrycie rywala działają też w druku', async () => {
   await openExpanded({ attacks })
   filter('Efekt akcji', 'Bez strzału')
   expect(attackCards()).toHaveLength(1)
@@ -405,15 +409,48 @@ test('wybór efektu i ukrycie rywala działają też w druku, a mapy drukują si
   expect(status.closest('.no-print, .hint')).toBeNull()
   filter('Efekt akcji', 'Wszystkie')
 
-  const isMapPrinted = () =>
-    region('Kluczowe akcje').getAllByRole('img', { name: /^Przebieg/ })[0]!.closest('.no-print') === null
-  expect(isMapPrinted()).toBe(false)
-  fireEvent.click(screen.getByRole('checkbox', { name: 'Drukuj mapy akcji' }))
-  expect(isMapPrinted()).toBe(true)
-
   fireEvent.click(screen.getByRole('checkbox', { name: /^Ukryj dane rywala/ }))
   expect(attackCards()).toHaveLength(1)
   expect(screen.getByRole('region', { name: 'Kluczowe akcje' })).not.toHaveTextContent('Niebiescy')
+})
+
+test('rozwinięte kluczowe akcje drukują się z rysunkami, legendą i krokami, a zwinięte wcale', async () => {
+  await openExpanded({ attacks })
+  const section = region('Kluczowe akcje')
+  for (const element of [
+    ...section.getAllByRole('img', { name: /^Przebieg/ }),
+    section.getByRole('list', { name: 'Legenda rysunku akcji' }),
+    section.getByRole('list', { name: 'Kroki akcji' }),
+  ]) {
+    expect(element.closest('.no-print')).toBeNull()
+  }
+  expect(screen.queryByRole('checkbox', { name: /Drukuj/ })).not.toBeInTheDocument()
+
+  fireEvent.click(screen.getByRole('button', { name: 'Kluczowe akcje' }))
+  expect(printed('Kluczowe akcje')).toBe(false)
+})
+
+test('wskazanie kroku albo strzału wyróżnia go na rysunku i na liście', async () => {
+  await openExpanded({ attacks })
+  const section = region('Kluczowe akcje')
+  const [step, shot] = within(section.getByRole('list', { name: 'Kroki akcji' })).getAllByRole('listitem')
+  const drawing = section.getAllByRole('img', { name: /^Przebieg/ })[0]!
+  const drawnStep = drawing.querySelector('[data-kind]')!
+  const drawnShot = drawing.querySelector('.attack-shot')!
+  const chosen = () => [step!, shot!, drawnStep, drawnShot].map((element) => /-chosen/.test(element.getAttribute('class') ?? ''))
+
+  fireEvent.mouseEnter(drawnStep)
+  expect(chosen()).toEqual([true, false, true, false])
+  fireEvent.mouseLeave(drawnStep)
+  expect(chosen()).toEqual([false, false, false, false])
+  fireEvent.mouseEnter(shot!)
+  expect(chosen()).toEqual([false, true, false, true])
+  fireEvent.mouseLeave(shot!)
+  // A finger only taps.
+  fireEvent.click(drawnShot)
+  expect(chosen()).toEqual([false, true, false, true])
+  fireEvent.click(step!)
+  expect(chosen()).toEqual([true, false, true, false])
 })
 
 test('kluczowe akcje nie zmieniają tabel raportu', async () => {

@@ -1,6 +1,12 @@
 import type { Attack, AttackStep, Match, PitchPosition, Shot } from './match'
 import { getDrawnSteps, type DrawnStep } from './attackSteps'
-import { ATTACK_STEP_LABELS, SHOT_RESULT_LABELS, toOptions } from './matchLabels'
+import {
+  ATTACK_STEP_LABELS,
+  describeAttackShot,
+  describeStepWithPlayer,
+  SHOT_RESULT_LABELS,
+  toOptions,
+} from './matchLabels'
 import { ShotLine, type Point } from './PitchDrawing'
 import { toMeters } from './pitchPosition'
 import { SHOT_MARKER_RADIUS, ShotMarker } from './ShotMap'
@@ -11,21 +17,27 @@ const START_RADIUS = 1
 const NUMBER_RADIUS = 1.1
 /** From the line to the middle of its number. With the radius it still fits beside the pitch. */
 const NUMBER_DISTANCE = 1.8
+/** The lines are thin, so an invisible wider one reacts to the mouse and to a finger. */
+const TARGET_WIDTH = 2.6
 const WAVE_LENGTH = 2.4
 const WAVE_HEIGHT = 1.2
 
 /** The shot at the end of the attack, with places turned in the same way as in the attack. */
-export type DrawnShot = {
+export type DrawnShot = Pick<Shot, 'result' | 'playerNumber'> & {
   position: PitchPosition
   aim: PitchPosition | null
-  result: Shot['result']
 }
+
+/** The index of a step, or the shot at the end. */
+export type AttackPart = number | 'shot'
 
 type AttackPathProps = Pick<Attack, 'startPosition' | 'steps'> & {
   size: Match['pitch']
   shot: DrawnShot | null
-  /** The step that the coach is correcting. */
-  chosenIndex?: number | null
+  /** The part that the coach is correcting or pointing at. */
+  chosenPart?: AttackPart | null
+  /** Null when the mouse leaves. A tap points at a part too. */
+  onPoint?: (part: AttackPart | null) => void
   /** The start of a run whose end is not marked yet. */
   runFrom?: PitchPosition | null
 }
@@ -36,7 +48,8 @@ export function AttackPath({
   startPosition,
   steps,
   shot,
-  chosenIndex = null,
+  chosenPart = null,
+  onPoint,
   runFrom = null,
 }: AttackPathProps) {
   const start = startPosition && toMeters(startPosition, size)
@@ -47,8 +60,9 @@ export function AttackPath({
     from: toMeters(step.from, size),
     to: toMeters(step.to, size),
   }))
+  const titles = drawn.map(({ number }, index) => describeStepWithPlayer(steps[index]!, number))
   const classOf = (index: number) =>
-    index === chosenIndex ? 'attack-step attack-step-chosen' : 'attack-step'
+    index === chosenPart ? 'attack-step attack-step-chosen' : 'attack-step'
 
   return (
     <>
@@ -56,7 +70,13 @@ export function AttackPath({
       {drawn.map(({ kind, from, to }, index) => {
         const isUnderShot = shotPlace && getDistance(to, shotPlace) < SHOT_MARKER_RADIUS
         return (
-          <g key={index} className={classOf(index)} data-kind={kind}>
+          <g
+            key={index}
+            className={classOf(index)}
+            data-kind={kind}
+            {...getPointHandlers(index, onPoint)}
+          >
+            <title>{titles[index]}</title>
             <StepShape
               kind={kind}
               from={from}
@@ -71,7 +91,13 @@ export function AttackPath({
       {start && <StartMarker {...start} />}
       {runFrom && <circle className="attack-run-start" {...toCircle(toMeters(runFrom, size))} r={0.6} />}
       {shot && shotPlace && (
-        <g transform={`translate(${shotPlace.x} ${shotPlace.y})`}>
+        <g
+          className={chosenPart === 'shot' ? 'attack-shot attack-shot-chosen' : 'attack-shot'}
+          transform={`translate(${shotPlace.x} ${shotPlace.y})`}
+          {...getPointHandlers('shot', onPoint)}
+        >
+          <title>{describeAttackShot(shot)}</title>
+          <circle className="attack-shot-ring" r={SHOT_MARKER_RADIUS * 1.5} />
           <ShotMarker result={shot.result} />
         </g>
       )}
@@ -80,7 +106,12 @@ export function AttackPath({
         if (step.number === null) return null
         const { x, y } = getNumberPlace(step, center)
         return (
-          <g key={index} className={`${classOf(index)} attack-number`}>
+          <g
+            key={index}
+            className={`${classOf(index)} attack-number`}
+            {...getPointHandlers(index, onPoint)}
+          >
+            <title>{titles[index]}</title>
             <circle cx={x} cy={y} r={NUMBER_RADIUS} />
             <text x={x} y={y} dy="0.35em">
               {step.number}
@@ -92,20 +123,29 @@ export function AttackPath({
   )
 }
 
+/** For everything that shows a part of the attack, so the drawing and the list work the same. */
+export function getPointHandlers(part: AttackPart, onPoint?: (part: AttackPart | null) => void) {
+  if (!onPoint) return {}
+  return {
+    onMouseEnter: () => onPoint(part),
+    onMouseLeave: () => onPoint(null),
+    onClick: () => onPoint(part),
+  }
+}
+
 type AttackLegendProps = {
   steps: AttackStep[]
   shotResults: Shot['result'][]
-  className?: string
 }
 
 /** Explains only the signs that are really on the drawings. */
-export function AttackLegend({ steps, shotResults, className = '' }: AttackLegendProps) {
+export function AttackLegend({ steps, shotResults }: AttackLegendProps) {
   const kinds = toOptions(ATTACK_STEP_LABELS).filter(([used]) =>
     steps.some(({ kind }) => kind === used),
   )
   const results = toOptions(SHOT_RESULT_LABELS).filter(([used]) => shotResults.includes(used))
   return (
-    <ul className={`legend ${className}`} aria-label="Legenda rysunku akcji">
+    <ul className="legend" aria-label="Legenda rysunku akcji">
       <li>
         <svg className="legend-marker" viewBox="-2 -2 4 4" aria-hidden="true">
           <StartMarker x={0} y={0} />
@@ -161,11 +201,23 @@ type StepShapeProps = Pick<DrawnStep, 'kind'> & {
 /** Drawn as if it pointed right, then turned, like Arrow. */
 function StepShape({ kind, from, to, center, gap }: StepShapeProps) {
   if (kind === 'recovery') {
-    return <path className="attack-recovery" d={`M ${to.x} ${to.y - 1.3} l 1.3 2.2 h -2.6 Z`} />
+    return (
+      <>
+        <path className="attack-recovery" d={`M ${to.x} ${to.y - 1.3} l 1.3 2.2 h -2.6 Z`} />
+        <circle className="attack-target" {...toCircle(to)} r={TARGET_WIDTH / 2} />
+      </>
+    )
   }
   const length = getDistance(from, to)
   // There is no room for an arrow, but the step must not disappear.
-  if (length - gap < HEAD_LENGTH * 1.25) return <circle className="attack-dot" {...toCircle(to)} r={0.5} />
+  if (length - gap < HEAD_LENGTH * 1.25) {
+    return (
+      <g>
+        <circle className="attack-dot" {...toCircle(to)} r={0.5} />
+        <circle className="attack-target" {...toCircle(to)} r={TARGET_WIDTH / 2} />
+      </g>
+    )
+  }
 
   const bend = kind === 'high-pass' ? getBend(from, to, center) : 0
   // The arc is twice lower than its control point, which also gives the direction at the end.
@@ -177,23 +229,24 @@ function StepShape({ kind, from, to, center, gap }: StepShapeProps) {
   })
   const tip = beforeEnd(gap)
   const neck = beforeEnd(gap + HEAD_LENGTH)
+  const line =
+    kind === 'dribble'
+      ? getWave(neck.x)
+      : kind === 'high-pass'
+        ? `M 0 0 Q ${control.x} ${control.y} ${neck.x} ${neck.y}`
+        : `M 0 0 H ${neck.x}`
   return (
     <g transform={`translate(${from.x} ${from.y}) rotate(${toDegrees(Math.atan2(to.y - from.y, to.x - from.x))})`}>
       <path
         className={kind === 'run' ? 'attack-line attack-run' : 'attack-line'}
-        d={
-          kind === 'dribble'
-            ? getWave(neck.x)
-            : kind === 'high-pass'
-              ? `M 0 0 Q ${control.x} ${control.y} ${neck.x} ${neck.y}`
-              : `M 0 0 H ${neck.x}`
-        }
+        d={line}
       />
       <path
         className="attack-head"
         d={`M 0 0 L ${-HEAD_LENGTH} -0.8 L ${-HEAD_LENGTH} 0.8 Z`}
         transform={`translate(${tip.x} ${tip.y}) rotate(${toDegrees(angle)})`}
       />
+      <path className="attack-target" d={`${line} L ${tip.x} ${tip.y}`} strokeWidth={TARGET_WIDTH} />
     </g>
   )
 }

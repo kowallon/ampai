@@ -326,3 +326,21 @@ test('ostatnie podanie akcji jest podpowiedzią asysty, którą trener potwierdz
   )
   expect(attackList().getByRole('listitem')).not.toHaveTextContent('różni się')
 })
+
+test('opis przy kroku nadąża za poprawkami, a kliknięcie w narysowany krok zaznacza miejsce', async () => {
+  await open({ events: [shot], attacks: [{ ...attack, steps: [] }] })
+  const drawing = screen.getByRole('img', { name: /połowa/ })
+  const titles = () =>
+    [...drawing.querySelectorAll('[data-kind] > title')].map((title) => title.textContent)
+  click(attackList(), /^Popraw/)
+  clickPitch(50, 20)
+  expect(titles()).toEqual(['1. Podanie po ziemi, zawodnik nieuzupełniony'])
+  choose(attackForm(), /^Zawodnik przy kroku/, '7')
+  fireEvent.click(drawing.querySelector('.attack-target')!, { clientX: 45, clientY: 25 })
+  expect(titles()).toEqual([
+    '1. Podanie po ziemi, nr 7',
+    '2. Podanie po ziemi, zawodnik nieuzupełniony',
+  ])
+  click(attackForm(), /^Usuń krok: 1/)
+  expect(titles()).toEqual(['1. Podanie po ziemi, zawodnik nieuzupełniony'])
+})

@@ -227,6 +227,20 @@ export function describeStep({ kind, playerNumber }: AttackStep, number: number 
   )
 }
 
+/** The same for reading an attack, where it matters that nobody has filled in the player. */
+export function describeStepWithPlayer(step: AttackStep, number: number | null): string {
+  return describeStep(step, number) + (step.playerNumber === null ? ', zawodnik nieuzupełniony' : '')
+}
+
+/** "Strzał: Gol, nr 9"; nobody in the attacking team scored an own goal. */
+export function describeAttackShot({
+  result,
+  playerNumber,
+}: Pick<Shot, 'result' | 'playerNumber'>): string {
+  const label = SHOT_RESULT_LABELS[result]
+  return result === 'own-goal' ? label : `Strzał: ${label}, ${describePlayer(playerNumber)}`
+}
+
 /** What happens to the attack when it loses its shot. */
 export function describeReleased({ startSeconds }: Attack): string {
   return `Kluczowa akcja od ${formatTime(startSeconds)} zostanie z efektem „bez strzału”.`

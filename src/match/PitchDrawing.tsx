@@ -23,6 +23,8 @@ type PitchDrawingProps = {
   /** Space on the left, in meters, when something is written there. */
   leftMargin?: number
   onClick?: MouseEventHandler<SVGSVGElement>
+  /** Drawn on the grass, under the lines, so they always stay visible. */
+  background?: ReactNode
   /** Markers, in meters from the top left corner. */
   children: ReactNode
 }
@@ -34,6 +36,7 @@ export function PitchDrawing({
   className,
   leftMargin = MARGIN,
   onClick,
+  background,
   children,
 }: PitchDrawingProps) {
   const { lengthMeters: length, widthMeters: width } = size
@@ -49,6 +52,7 @@ export function PitchDrawing({
     >
       {/* No outline here, because it would make the measured rectangle bigger than the pitch. */}
       <rect className="pitch-grass" width={length} height={width} />
+      {background}
       <g className="pitch-lines">
         <rect width={length} height={width} />
         <line x1={length / 2} y1={0} x2={length / 2} y2={width} />

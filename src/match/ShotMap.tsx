@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import type { Match, Shot } from './match'
 import { SHOT_RESULT_LABELS } from './matchLabels'
 import { Arrow, PitchDrawing, ShotLine } from './PitchDrawing'
@@ -27,6 +28,10 @@ type ShotMapProps<Item extends MapShot> = {
   /** False when the team has shots, but the view may hide them. */
   showsAll: boolean
   onShow: (item: Item) => void
+  /** Drawn under everything, e.g. a heatmap. Its description is added to the one of the map. */
+  background?: { drawing: ReactNode; description: string } | null
+  /** The only shot with its lines, marked among the others. Without it all shots have lines. */
+  chosenKey?: string | null
 }
 
 /**
@@ -39,7 +44,11 @@ export function ShotMap<Item extends MapShot>({
   shots,
   showsAll,
   onShow,
+  background = null,
+  chosenKey,
 }: ShotMapProps<Item>) {
+  const withLines =
+    chosenKey === undefined ? shots : shots.filter(({ key }) => key === chosenKey)
   const groups = RESULTS.map((result) => ({
     result,
     shots: shots.filter(({ shot }) => shot.result === result),
@@ -55,10 +64,11 @@ export function ShotMap<Item extends MapShot>({
       <PitchDrawing
         size={size}
         leftMargin={ZONES_MARGIN}
-        label={`Mapa strzałów, ${team}: ${summary || 'brak strzałów'}`}
+        label={`Mapa strzałów, ${team}: ${summary || 'brak strzałów'}${background ? `. ${background.description}` : ''}`}
+        background={background?.drawing}
       >
         <PitchZones size={size} />
-        {shots.map(
+        {withLines.map(
           ({ key, shot }) =>
             shot.aim !== null && (
               <ShotLine
@@ -69,7 +79,7 @@ export function ShotMap<Item extends MapShot>({
             ),
         )}
         {/* Arrows are below all markers, so they never hide a shot. */}
-        {shots.map(({ key, shot }) => (
+        {withLines.map(({ key, shot }) => (
           <AssistArrow key={key} size={size} shot={shot} />
         ))}
         {groups.flatMap((group) =>
@@ -86,6 +96,9 @@ export function ShotMap<Item extends MapShot>({
                 <title>{title}</title>
                 {/* Easier to hit than the marker itself, especially with a finger. */}
                 <circle className="shot-target" r={SHOT_MARKER_RADIUS * 1.6} />
+                {key === chosenKey && (
+                  <circle className="shot-chosen-ring" r={SHOT_MARKER_RADIUS * 1.7} />
+                )}
                 <ShotMarker result={shot.result} />
               </g>
             )

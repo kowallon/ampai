@@ -237,3 +237,57 @@ test('niezapisana jeszcze zmiana w meczu jest na mapie', async () => {
   render(<TeamScreen name={NAME} unsavedRef={unsavedRef} />)
   expect(await screen.findByText(/pokazane 1 z 1 strzału/)).toBeInTheDocument()
 })
+
+const scattered = (count: number, result: 'saved' | 'own-goal' = 'saved') =>
+  Array.from({ length: count }, (_, index) =>
+    sampleShot(`${result}-${index}`, 'home', 100 + index, {
+      result,
+      position: { x: 60 + index * 5, y: 40 },
+      aim: result === 'saved' ? 50 : null,
+    }),
+  )
+const heat = () => document.querySelector('.shot-map .heatmap')
+
+test('heatmapa zależy od filtrów i rywala, a jej punkty nadal da się kliknąć', async () => {
+  const rival = sampleMatch('czwarty', '2026-08-01', NAME, 'Biali', { events: scattered(6) })
+  await open([rival, first])
+  const mapView = region('Mapa strzałów').getByRole('button', { name: 'Heatmapa' })
+  expect(heat()).not.toBeInTheDocument()
+  fireEvent.click(mapView)
+  const drawn = () => heat()!.innerHTML
+  const all = drawn()
+  expect(document.querySelector('.shot-map svg')).toHaveAccessibleName(/Heatmapa, liczba strzałów: 8$/)
+  expect(document.querySelector('.shot-map .pitch-shot-line')).not.toBeInTheDocument()
+
+  // The chosen shot is marked, and the stain and the other points stay. The first one has no aim.
+  fireEvent.click(shotMarks()[1]!)
+  expect(shotMarks()).toHaveLength(8)
+  expect(document.querySelectorAll('.shot-chosen-ring')).toHaveLength(1)
+  expect(document.querySelectorAll('.shot-map .pitch-shot-line')).toHaveLength(1)
+  expect(drawn()).toBe(all)
+
+  choose('Rywal', 'Biali')
+  expect(drawn()).not.toBe(all)
+  choose('Wynik strzału', 'Gole')
+  expect(heat()).not.toBeInTheDocument()
+  expect(region('Mapa strzałów').getByRole('note')).toHaveTextContent('Za mało strzałów na heatmapę: 0')
+})
+
+test('samobój nie wchodzi do heatmapy, ale zostaje punktem', async () => {
+  await open([sampleMatch('a', '2026-08-01', NAME, 'Biali', { events: [...scattered(4), ...scattered(1, 'own-goal')] })])
+  fireEvent.click(region('Mapa strzałów').getByRole('button', { name: 'Heatmapa' }))
+
+  expect(screen.getByRole('note')).toHaveTextContent('Za mało strzałów na heatmapę: 4')
+  expect(shotMarks()).toHaveLength(5)
+  expect(status('Mapa strzałów')).toHaveTextContent('w tym samobóje rywala: 1')
+})
+
+test('początki akcji mają własną heatmapę, niezależną od mapy strzałów', async () => {
+  const attacks = Array.from({ length: 5 }, (_, index) => sampleAttack(`a${index}`, 'home', 100 + index))
+  await open([sampleMatch('a', '2026-08-01', NAME, 'Biali', { attacks })])
+  fireEvent.click(region('Kluczowe akcje').getByRole('button', { name: 'Heatmapa' }))
+
+  expect(document.querySelectorAll('figure .heatmap')).toHaveLength(1)
+  expect(region('Kluczowe akcje').getByRole('img', { name: /Heatmapa, liczba początków akcji: 5$/ })).toBeInTheDocument()
+  expect(starts()).toHaveLength(5)
+})

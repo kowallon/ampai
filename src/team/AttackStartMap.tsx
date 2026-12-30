@@ -1,3 +1,4 @@
+import type { ReactNode } from 'react'
 import { AttackPath, START_RADIUS, StartMarker } from '../match/AttackDrawing'
 import { findShotOfAttack } from '../match/attacks'
 import type { Match } from '../match/match'
@@ -17,10 +18,19 @@ type AttackStartMapProps = {
   /** The attack whose whole way is drawn. */
   shown: TeamAttack | undefined
   onShow: (item: TeamAttack) => void
+  /** Drawn under everything, with its description for a screen reader. */
+  background: { drawing: ReactNode; description: string } | null
 }
 
 /** Where the attacks started. All ways at once would not be readable, so only one is drawn. */
-export function AttackStartMap({ title, size, attacks, shown, onShow }: AttackStartMapProps) {
+export function AttackStartMap({
+  title,
+  size,
+  attacks,
+  shown,
+  onShow,
+  background,
+}: AttackStartMapProps) {
   const starts = attacks.flatMap((item) =>
     item.attack.startPosition ? [{ item, place: toMeters(item.attack.startPosition, size) }] : [],
   )
@@ -31,7 +41,8 @@ export function AttackStartMap({ title, size, attacks, shown, onShow }: AttackSt
         size={size}
         leftMargin={ZONES_MARGIN}
         className="pitch-attack"
-        label={`Mapa początków akcji, ${title}: ${attacks.length}`}
+        label={`Mapa początków akcji, ${title}: ${attacks.length}${background ? `. ${background.description}` : ''}`}
+        background={background?.drawing}
       >
         <PitchZones size={size} />
         <g className={shown && 'attack-starts-behind'}>

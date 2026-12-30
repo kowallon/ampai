@@ -2,7 +2,7 @@ import { useRef, useState } from 'react'
 import { AttackLegend } from '../match/AttackDrawing'
 import { findShotOfAttack, matchesAttackFilter, type AttackFilter } from '../match/attacks'
 import { Choices } from '../match/Choices'
-import type { Match } from '../match/match'
+import type { Match, PitchPosition } from '../match/match'
 import { ATTACK_FILTER_LABELS, describeAction, toOptions } from '../match/matchLabels'
 import { AttackCard } from '../match/ReportAttacks'
 import { ALL_SHOTS, matchesShotFilter } from '../match/shotFilter'
@@ -13,6 +13,7 @@ import type { UnsavedMatchRef } from '../match/useSavedMatch'
 import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
 import { AttackStartMap } from './AttackStartMap'
 import { formatCount, MATCH_FORMS } from './counts'
+import { Heatmap, HeatmapLegend, MIN_HEATMAP_EVENTS } from './Heatmap'
 import {
   ALL_RIVALS,
   chooseRival,
@@ -176,7 +177,14 @@ function TeamShots({
   const [filter, setFilter] = useState(ALL_SHOTS)
   const matching = shots.filter(({ shot }) => matchesShotFilter(shot, filter))
   const shown = matching.find(({ key }) => key === shownKey)
-  const visible = shown ? [shown] : matching
+  // An own goal is not a shot, so it stays only as a point.
+  const places = matching
+    .filter(({ shot }) => shot.result !== 'own-goal')
+    .map(({ shot }) => shot.position)
+  const [view, setView] = useState<MapView>('points')
+  const heatmap = getHeatmap(view, places, size, 'strzałów')
+  // The stain needs all its points, so there the chosen shot is only marked.
+  const visible = shown && !heatmap ? [shown] : matching
   const ownGoals = visible.filter(({ shot }) => shot.result === 'own-goal').length
   const conditions = describeFilter(filter)
 
@@ -195,7 +203,7 @@ function TeamShots({
         {shots.length === 1 ? 'strzału' : 'strzałów'}
         {ownGoals > 0 && `, w tym samobóje rywala: ${ownGoals}`}.
         {conditions && ` Filtry: ${conditions}.`}
-        {shown && ` Jeden strzał: ${describeMoment(shown.match, shown.shot.seconds)}.`}{' '}
+        {shown && ` Wybrany strzał: ${describeMoment(shown.match, shown.shot.seconds)}.`}{' '}
         {(shown || conditions) && (
           <button
             type="button"
@@ -208,6 +216,7 @@ function TeamShots({
           </button>
         )}
       </p>
+      <MapViewChoice view={view} onView={setView} count={places.length} what="strzałów" />
       <ShotMap
         team={title}
         size={size}
@@ -216,6 +225,8 @@ function TeamShots({
           title: `${describeMoment(item.match, item.shot.seconds)} · ${describeAction(item.match, item.shot)}`,
         }))}
         showsAll={!shown && !conditions}
+        background={heatmap}
+        chosenKey={heatmap ? (shown?.key ?? null) : undefined}
         onShow={({ key, match, shot }) => {
           onShown(key)
           onMoment(match, shot.seconds)
@@ -235,10 +246,12 @@ function TeamAttacks({
   onMoment,
 }: SharedProps & { attacks: TeamAttack[] }) {
   const [filter, setFilter] = useState<AttackFilter>('all')
+  const [view, setView] = useState<MapView>('points')
   const visible = attacks.filter(({ match, attack }) =>
     matchesAttackFilter(match.events, attack, filter),
   )
   const shown = visible.find(({ key }) => key === shownKey)
+  const places = visible.flatMap(({ attack }) => attack.startPosition ?? [])
   const show = ({ key, match, attack }: TeamAttack) => {
     onShown(key)
     onMoment(match, attack.startSeconds)
@@ -272,7 +285,15 @@ function TeamAttacks({
           </button>
         )}
       </p>
-      <AttackStartMap title={title} size={size} attacks={visible} shown={shown} onShow={show} />
+      <MapViewChoice view={view} onView={setView} count={places.length} what="akcji" />
+      <AttackStartMap
+        title={title}
+        size={size}
+        attacks={visible}
+        shown={shown}
+        onShow={show}
+        background={getHeatmap(view, places, size, 'początków akcji')}
+      />
       {visible.length === 0 ? (
         <p>{attacks.length === 0 ? 'Brak kluczowych akcji.' : 'Brak akcji w tym widoku.'}</p>
       ) : (
@@ -296,6 +317,57 @@ function TeamAttacks({
         ))}
       </ul>
     </section>
+  )
+}
+
+type MapView = 'points' | 'heatmap'
+
+/** Null when the coach wants only points, or when there are too few events. */
+function getHeatmap(view: MapView, places: PitchPosition[], size: Match['pitch'], what: string) {
+  if (view === 'points' || places.length < MIN_HEATMAP_EVENTS) return null
+  return {
+    drawing: <Heatmap places={places} size={size} />,
+    description: `Heatmapa, liczba ${what}: ${places.length}`,
+  }
+}
+
+type MapViewChoiceProps = {
+  view: MapView
+  onView: (view: MapView) => void
+  count: number
+  /** "strzałów" or "akcji" */
+  what: string
+}
+
+function MapViewChoice({ view, onView, count, what }: MapViewChoiceProps) {
+  return (
+    <div className="map-view">
+      <Choices
+        label="Widok mapy"
+        options={[
+          ['points', 'Punkty'],
+          ['heatmap', 'Heatmapa'],
+        ]}
+        chosen={view}
+        onChoose={onView}
+      />
+      {view === 'heatmap' &&
+        (count < MIN_HEATMAP_EVENTS ? (
+          <p role="note">
+            Za mało {what} na heatmapę: {count}, a potrzeba co najmniej {MIN_HEATMAP_EVENTS}. Mapa
+            pokazuje same punkty.
+          </p>
+        ) : (
+          <>
+            <HeatmapLegend />
+            <p className="hint">
+              Najciemniejsze miejsce to najwięcej {what} w tym widoku, dlatego nie porównuj odcieni
+              z dwóch różnych widoków. Liczba {what}: {count}. Mała liczba to sygnał, a nie pewny
+              wzorzec.
+            </p>
+          </>
+        ))}
+    </div>
   )
 }
 

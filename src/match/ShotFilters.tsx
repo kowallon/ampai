@@ -17,7 +17,7 @@ type ShotFiltersProps = {
 
 export function ShotFilters({ filter, onFilter }: ShotFiltersProps) {
   return (
-    <div className="shot-filters no-print" onClick={releaseFocusAfterMouseClick}>
+    <div className="filters no-print" onClick={releaseFocusAfterMouseClick}>
       <Choices
         label="Wynik strzału"
         options={toOptions(SHOT_FILTER_LABELS)}

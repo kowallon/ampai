@@ -417,3 +417,57 @@ test('gol jest w raporcie zawsze, więc jego gwiazdki nie da się zdjąć', asyn
   expect(star).toBeDisabled()
   expect(star).toHaveAttribute('aria-pressed', 'true')
 })
+
+const filterBy = (group: string, name: string) =>
+  fireEvent.click(within(list().getByRole('group', { name: group })).getByRole('button', { name }))
+const heading = () => list().getByRole('heading').textContent
+
+test('filtry zawężają listę, a nagłówek mówi, ile akcji widać', async () => {
+  await open()
+  expect(heading()).toBe('Zapisane akcje (2)')
+  expect(list().queryByRole('group', { name: 'Wynik akcji' })).not.toBeInTheDocument()
+  expect(list().queryByRole('group', { name: 'Zawodnik' })).not.toBeInTheDocument()
+
+  filterBy('Rodzaj akcji', 'Strzał')
+  filterBy('Drużyna', 'Gospodarze')
+  filterBy('Zawodnik', '7')
+  filterBy('Wynik akcji', 'Obroniony')
+  expect(rows()).toEqual([expect.stringContaining('10:00 · Strzał')])
+  expect(heading()).toBe('Zapisane akcje (1 z 2)')
+
+  filterBy('Połowa', '2. połowa')
+  expect(rows()).toEqual([])
+  expect(heading()).toBe('Zapisane akcje (0 z 2)')
+  expect(list().getByText('Żadna akcja nie pasuje do filtrów.')).toBeInTheDocument()
+
+  clickInList('Wyczyść filtry')
+  expect(rows()).toHaveLength(2)
+  expect(heading()).toBe('Zapisane akcje (2)')
+})
+
+test('nowa akcja spoza filtra zapisuje się, a nagłówek pokazuje, że jest ukryta', async () => {
+  await openWithPlayer()
+  filterBy('Rodzaj akcji', 'Strzał')
+  addLoss()
+
+  expect(rows()).toHaveLength(1)
+  expect(heading()).toBe('Zapisane akcje (1 z 3)')
+  await waitFor(async () => expect((await loadMatch('a'))?.events).toHaveLength(3))
+})
+
+test('zmiana filtra zamyka pytanie o usunięcie, więc nie czeka ono na ukrytej akcji', async () => {
+  await open()
+  clickInList(/^Usuń: 10:00/)
+  filterBy('Rodzaj akcji', 'Stały fragment')
+  clickInList('Wyczyść filtry')
+
+  expect(list().queryByRole('button', { name: 'Tak, usuń' })).not.toBeInTheDocument()
+  expect(rows()).toHaveLength(2)
+})
+
+test('mecz bez akcji nie pokazuje filtrów', async () => {
+  await open({ events: [] })
+
+  expect(list().queryByRole('group')).not.toBeInTheDocument()
+  expect(list().getByText('Nie ma jeszcze żadnej akcji.')).toBeInTheDocument()
+})

@@ -81,7 +81,7 @@ export const ASSIST_LABELS: Record<Assist['kind'], string> = {
 export const SET_PIECE_KIND_LABELS: Record<SetPiece['kind'], string> = {
   'free-kick': 'Wolny',
   corner: 'Rożny',
-  'kick-in': 'Wkop',
+  'kick-in': 'Aut',
   penalty: 'Karny',
 }
 

@@ -1,15 +1,16 @@
 import { useEffect, useRef, useState } from 'react'
 import { createMatch, type Match } from './match/match'
-import { matchAddress, useOpenMatch } from './match/matchAddress'
+import { matchAddress, useOpenScreen } from './match/matchAddress'
 import { getToday } from './match/matchLabels'
 import { MatchList } from './match/MatchList'
 import { MatchScreen } from './match/MatchScreen'
 import { canSaveMatches } from './match/matchStore'
 import { ReportScreen } from './match/ReportScreen'
+import { TeamScreen } from './team/TeamScreen'
 import { ThemeSwitch } from './ThemeSwitch'
 
 export function App() {
-  const open = useOpenMatch()
+  const open = useOpenScreen()
   const unsavedRef = useRef<Match | null>(null)
   const [isStorageBlocked, setIsStorageBlocked] = useState(false)
 
@@ -41,6 +42,8 @@ export function App() {
 
       {open?.screen === 'report' ? (
         <ReportScreen key={open.id} id={open.id} unsavedRef={unsavedRef} />
+      ) : open?.screen === 'team' ? (
+        <TeamScreen key={open.name} name={open.name} unsavedRef={unsavedRef} />
       ) : open ? (
         <MatchScreen key={open.id} id={open.id} unsavedRef={unsavedRef} />
       ) : (

@@ -1,40 +1,48 @@
-import type { Match, Shot, TeamSide } from './match'
-import {
-  describeAction,
-  describeMatchTime,
-  getTeamName,
-  LANE_LABELS,
-  SHOT_RESULT_LABELS,
-  ZONE_LABELS,
-} from './matchLabels'
+import type { Match, Shot } from './match'
+import { SHOT_RESULT_LABELS } from './matchLabels'
 import { Arrow, PitchDrawing, ShotLine } from './PitchDrawing'
 import { toMeters } from './pitchPosition'
+import { PitchZones, ZONES_MARGIN } from './PitchZones'
 import { getAimPosition } from './shotAim'
-import { LANES, SECTOR_BORDERS, ZONES } from './statistics'
 
 export const SHOT_MARKER_RADIUS = 1.1
 /** From the least to the most important, so goals are drawn on top. */
 const RESULTS: Shot['result'][] = ['missed', 'blocked', 'saved', 'own-goal', 'goal']
 
-type ShotMapProps = {
-  match: Match
-  side: TeamSide
+/** A shot from any match, ready to be drawn. */
+export type MapShot = {
+  /** Different for every shot on the map, also when they come from many matches. */
+  key: string
+  shot: Shot
+  /** Shown after pointing at the shot. */
+  title: string
+}
+
+type ShotMapProps<Item extends MapShot> = {
+  /** The team that takes the shots. */
+  team: string
+  size: Match['pitch']
   /** Shots of this team that fit the chosen view, in the order of the recording. */
-  shots: Shot[]
+  shots: Item[]
   /** False when the team has shots, but the view may hide them. */
   showsAll: boolean
-  onShow: (shot: Shot) => void
+  onShow: (item: Item) => void
 }
 
 /**
- * Shots of one team in the match. Places are drawn exactly as saved, with the team
- * attacking right, so changing ends at half-time does not split the map in two.
+ * Shots of one team. Places are drawn exactly as saved, with the team attacking right,
+ * so changing ends at half-time does not split the map in two.
  */
-export function ShotMap({ match, side, shots, showsAll, onShow }: ShotMapProps) {
-  const team = getTeamName(match, side)
+export function ShotMap<Item extends MapShot>({
+  team,
+  size,
+  shots,
+  showsAll,
+  onShow,
+}: ShotMapProps<Item>) {
   const groups = RESULTS.map((result) => ({
     result,
-    shots: shots.filter((shot) => shot.result === result),
+    shots: shots.filter(({ shot }) => shot.result === result),
   })).filter((group) => group.shots.length > 0)
   const summary = groups
     .toReversed()
@@ -45,38 +53,37 @@ export function ShotMap({ match, side, shots, showsAll, onShow }: ShotMapProps) 
     <figure className="shot-map">
       <figcaption>{team} →</figcaption>
       <PitchDrawing
-        size={match.pitch}
-        leftMargin={4.5}
+        size={size}
+        leftMargin={ZONES_MARGIN}
         label={`Mapa strzałów, ${team}: ${summary || 'brak strzałów'}`}
       >
-        <Zones size={match.pitch} />
+        <PitchZones size={size} />
         {shots.map(
-          (shot) =>
+          ({ key, shot }) =>
             shot.aim !== null && (
               <ShotLine
-                key={shot.id}
-                from={toMeters(shot.position, match.pitch)}
-                to={toMeters(getAimPosition(shot.aim, match.pitch), match.pitch)}
+                key={key}
+                from={toMeters(shot.position, size)}
+                to={toMeters(getAimPosition(shot.aim, size), size)}
               />
             ),
         )}
         {/* Arrows are below all markers, so they never hide a shot. */}
-        {shots.map((shot) => (
-          <AssistArrow key={shot.id} match={match} shot={shot} />
+        {shots.map(({ key, shot }) => (
+          <AssistArrow key={key} size={size} shot={shot} />
         ))}
         {groups.flatMap((group) =>
-          group.shots.map((shot) => {
-            const { x, y } = toMeters(shot.position, match.pitch)
+          group.shots.map((item) => {
+            const { key, shot, title } = item
+            const { x, y } = toMeters(shot.position, size)
             return (
               <g
-                key={shot.id}
+                key={key}
                 className="shot"
                 transform={`translate(${x} ${y})`}
-                onClick={() => onShow(shot)}
+                onClick={() => onShow(item)}
               >
-                <title>
-                  {`${describeMatchTime(match, shot.seconds)} · ${describeAction(match, shot)}`}
-                </title>
+                <title>{title}</title>
                 {/* Easier to hit than the marker itself, especially with a finger. */}
                 <circle className="shot-target" r={SHOT_MARKER_RADIUS * 1.6} />
                 <ShotMarker result={shot.result} />
@@ -103,45 +110,12 @@ export function ShotMap({ match, side, shots, showsAll, onShow }: ShotMapProps) 
   )
 }
 
-/** Nine parts of the pitch, divided exactly where the statistics divide them. */
-function Zones({ size: { lengthMeters: length, widthMeters: width } }: { size: Match['pitch'] }) {
-  /** The middle of every third, in percent. */
-  const middles = [100 / 6, 50, 500 / 6]
-  return (
-    <g className="pitch-zones">
-      {SECTOR_BORDERS.map((border) => {
-        const [x, y] = [(border / 100) * length, (border / 100) * width]
-        return (
-          <g key={border}>
-            <line x1={x} y1={0} x2={x} y2={width} />
-            <line x1={0} y1={y} x2={length} y2={y} />
-          </g>
-        )
-      })}
-      {ZONES.map((zone, index) => (
-        <text key={zone} x={(middles[index]! / 100) * length} y={-0.9}>
-          {ZONE_LABELS[zone]}
-        </text>
-      ))}
-      {/* Beside the pitch and behind the goal, which is 1.5 m deep. */}
-      {LANES.map((lane, index) => (
-        <text
-          key={lane}
-          transform={`translate(-2.1 ${(middles[index]! / 100) * width}) rotate(-90)`}
-        >
-          {LANE_LABELS[lane]}
-        </text>
-      ))}
-    </g>
-  )
-}
-
-function AssistArrow({ match, shot }: { match: Match; shot: Shot }) {
+function AssistArrow({ size, shot }: { size: Match['pitch']; shot: Shot }) {
   if (shot.result !== 'goal' || shot.assist?.kind !== 'pass') return null
-  const from = toMeters(shot.assist.position, match.pitch)
+  const from = toMeters(shot.assist.position, size)
   return (
     <>
-      <Arrow from={from} to={toMeters(shot.position, match.pitch)} markerRadius={SHOT_MARKER_RADIUS} />
+      <Arrow from={from} to={toMeters(shot.position, size)} markerRadius={SHOT_MARKER_RADIUS} />
       <circle className="pitch-assist" cx={from.x} cy={from.y} r={0.6} />
     </>
   )

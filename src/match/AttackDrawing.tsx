@@ -13,7 +13,7 @@ import { SHOT_MARKER_RADIUS, ShotMarker } from './ShotMap'
 
 // All sizes are in meters of the pitch.
 const HEAD_LENGTH = 1.6
-const START_RADIUS = 1
+export const START_RADIUS = 1
 const NUMBER_RADIUS = 1.1
 /** From the line to the middle of its number. With the radius it still fits beside the pitch. */
 const NUMBER_DISTANCE = 1.8
@@ -180,7 +180,7 @@ export function AttackLegend({ steps, shotResults }: AttackLegendProps) {
   )
 }
 
-function StartMarker({ x, y }: Point) {
+export function StartMarker({ x, y }: Point) {
   return (
     <>
       <circle className="pitch-marker attack-start" cx={x} cy={y} r={START_RADIUS} />

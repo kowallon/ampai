@@ -127,16 +127,22 @@ export function getReportAttacks(attacks: Attack[], sides: TeamSide[]): Attack[]
 
 export type AttackFilter = 'all' | 'goal' | 'shot' | 'no-shot'
 
-/** Chooses attacks by their effect; "shot" means a shot without a goal. */
 export function filterAttacks(
   events: MatchEvent[],
   attacks: Attack[],
   filter: AttackFilter,
 ): Attack[] {
-  if (filter === 'all') return attacks
-  return attacks.filter((attack) => {
-    const shot = findShotOfAttack(events, attack)
-    if (!shot) return filter === 'no-shot'
-    return filter === (isGoal(shot) ? 'goal' : 'shot')
-  })
+  return attacks.filter((attack) => matchesAttackFilter(events, attack, filter))
+}
+
+/** Chooses an attack by its effect; "shot" means a shot without a goal. The events are of its match. */
+export function matchesAttackFilter(
+  events: MatchEvent[],
+  attack: Attack,
+  filter: AttackFilter,
+): boolean {
+  if (filter === 'all') return true
+  const shot = findShotOfAttack(events, attack)
+  if (!shot) return filter === 'no-shot'
+  return filter === (isGoal(shot) ? 'goal' : 'shot')
 }

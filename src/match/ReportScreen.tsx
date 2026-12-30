@@ -300,11 +300,17 @@ function ShotMaps({ section, match, sides, shownId, onShow, onClearShown }: Shot
         {sides.map((side) => (
           <ShotMap
             key={side}
-            match={match}
-            side={side}
-            shots={visible.filter(({ team }) => team === side)}
+            team={getTeamName(match, side)}
+            size={match.pitch}
+            shots={visible
+              .filter(({ team }) => team === side)
+              .map((shot) => ({
+                key: shot.id,
+                shot,
+                title: `${describeMatchTime(match, shot.seconds)} · ${describeAction(match, shot)}`,
+              }))}
             showsAll={!view}
-            onShow={onShow}
+            onShow={({ shot }) => onShow(shot)}
           />
         ))}
       </div>

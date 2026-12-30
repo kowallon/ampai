@@ -20,20 +20,22 @@ export const ALL_SHOTS: ShotFilter = {
 }
 
 /** A shot stays when it meets every condition; "all" is always met. */
-export function filterShots(
-  shots: Shot[],
+export function matchesShotFilter(
+  shot: Shot,
   { result, hand, height, zone, lane }: ShotFilter,
-): Shot[] {
-  return shots.filter((shot) => {
-    const sector = getSector(shot.position)
-    return (
-      matchesResult(shot, result) &&
-      (hand === 'all' || getHandSide(shot) === hand) &&
-      (height === 'all' || getHeightLevel(shot) === height) &&
-      (zone === 'all' || sector.zone === zone) &&
-      (lane === 'all' || sector.lane === lane)
-    )
-  })
+): boolean {
+  const sector = getSector(shot.position)
+  return (
+    matchesResult(shot, result) &&
+    (hand === 'all' || getHandSide(shot) === hand) &&
+    (height === 'all' || getHeightLevel(shot) === height) &&
+    (zone === 'all' || sector.zone === zone) &&
+    (lane === 'all' || sector.lane === lane)
+  )
+}
+
+export function filterShots(shots: Shot[], filter: ShotFilter): Shot[] {
+  return shots.filter((shot) => matchesShotFilter(shot, filter))
 }
 
 /** A blocked shot is neither on target nor missed, so it is seen only among all shots. */

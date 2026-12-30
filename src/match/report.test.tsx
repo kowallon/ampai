@@ -387,6 +387,7 @@ test('kluczowe akcje są w kolejności meczu, z linkiem i przebiegiem, bez niedo
     'https://www.youtube.com/watch?v=abc_DEF-123&t=590s',
   )
   expect(section.getAllByRole('img', { name: /^Przebieg akcji/ })).toHaveLength(2)
+  expect(document.querySelectorAll('.attack-cards .pitch-zones')).toHaveLength(2)
   // The attack without steps and a shot has nothing to list.
   const list = within(section.getByRole('list', { name: 'Kroki akcji' }))
   expect(list.getAllByRole('listitem').map((item) => item.textContent)).toEqual([

@@ -8,10 +8,19 @@ export function getTeamNames(matches: Pick<Match, 'teams'>[]): string[] {
   const names = new Map<string, string>()
   for (const { teams } of matches) {
     for (const { name } of [teams.home, teams.away]) {
-      const trimmed = name.trim().replaceAll(/\s+/g, ' ')
-      const key = trimmed.toLocaleLowerCase('pl')
+      const trimmed = trimTeamName(name)
+      const key = getTeamKey(name)
       if (trimmed && !names.has(key)) names.set(key, trimmed)
     }
   }
   return [...names.values()].sort((a, b) => a.localeCompare(b, 'pl'))
+}
+
+/** The same for every spelling of one team; empty when the team has no name. */
+export function getTeamKey(name: string): string {
+  return trimTeamName(name).toLocaleLowerCase('pl')
+}
+
+function trimTeamName(name: string): string {
+  return name.trim().replaceAll(/\s+/g, ' ')
 }

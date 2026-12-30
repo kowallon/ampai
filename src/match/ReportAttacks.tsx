@@ -22,6 +22,7 @@ import {
   toOptions,
 } from './matchLabels'
 import { PitchDrawing } from './PitchDrawing'
+import { PitchZones, ZONES_MARGIN } from './PitchZones'
 import { ReportSection, type SectionState } from './ReportSection'
 import { getAimPosition } from './shotAim'
 
@@ -95,7 +96,7 @@ export function ReportAttacks({ section, match, sides, canSeek, onSeek }: Report
                 key={attack.id}
                 match={match}
                 attack={attack}
-                onSeek={canSeek ? onSeek : null}
+                onShow={canSeek ? () => onSeek(attack.startSeconds) : null}
               />
             ))}
           </ul>
@@ -108,11 +109,22 @@ export function ReportAttacks({ section, match, sides, canSeek, onSeek }: Report
 type AttackCardProps = {
   match: Match
   attack: Attack
-  /** Null until the video is ready. */
-  onSeek: ((seconds: number) => void) | null
+  /** Needed when the cards come from many matches. */
+  matchTitle?: string
+  /** True when the attack is also shown somewhere else on the screen. */
+  isShown?: boolean
+  /** Null while there is nothing to show, e.g. until the video is ready. */
+  onShow: (() => void) | null
 }
 
-function AttackCard({ match, attack, onSeek }: AttackCardProps) {
+/** One key action with its drawing and the list of its steps. */
+export function AttackCard({
+  match,
+  attack,
+  matchTitle,
+  isShown = false,
+  onShow,
+}: AttackCardProps) {
   /** Pointed at on the drawing or on the list, and marked on both. */
   const [pointed, setPointed] = useState<AttackPart | null>(null)
   const { startSeconds, startPosition, steps, note } = attack
@@ -127,12 +139,14 @@ function AttackCard({ match, attack, onSeek }: AttackCardProps) {
   ]
 
   return (
-    <li>
+    <li className={isShown ? 'attack-card-shown' : undefined}>
+      {matchTitle && <span className="attack-match">{matchTitle}</span>}
       <button
         type="button"
         className="event-show no-print"
-        disabled={!onSeek}
-        onClick={() => onSeek?.(startSeconds)}
+        aria-current={isShown || undefined}
+        disabled={!onShow}
+        onClick={() => onShow?.()}
       >
         {text}
       </button>
@@ -151,12 +165,15 @@ function AttackCard({ match, attack, onSeek }: AttackCardProps) {
       <div>
         <PitchDrawing
           size={match.pitch}
+          leftMargin={ZONES_MARGIN}
+          className="pitch-attack"
           label={
             parts.length > 0
               ? 'Przebieg akcji, opisany na liście pod rysunkiem'
               : 'Przebieg akcji: tylko początek'
           }
         >
+          <PitchZones size={match.pitch} />
           <AttackPath
             size={match.pitch}
             startPosition={startPosition}

@@ -414,6 +414,22 @@ legend {
   .workspace {
     grid-template-columns: 3fr 2fr;
   }
+
+  /* The maps are more important here, and the video stays beside them in its own column. */
+  .team-workspace {
+    grid-template-columns: 2fr 3fr;
+    align-items: start;
+  }
+
+  .team-video {
+    position: sticky;
+    top: 1rem;
+  }
+}
+
+.team-moment {
+  margin-top: 0;
+  overflow-wrap: anywhere;
 }
 
 .pitch {
@@ -706,6 +722,20 @@ circle.attack-target {
   text-anchor: middle;
 }
 
+/* Bigger on the small drawings of attacks. The long dashes differ from the dots of a run. */
+.pitch-attack .pitch-zones text {
+  font-size: 2.2px;
+}
+
+.pitch-attack .pitch-zones line {
+  stroke-dasharray: 1.6 0.8;
+  opacity: 0.7;
+}
+
+.attack-starts-behind {
+  opacity: 0.45;
+}
+
 .shot {
   cursor: pointer;
 }
@@ -890,6 +920,18 @@ circle.attack-target {
   align-items: flex-start;
   gap: 0.25rem;
   min-width: 0;
+}
+
+.attack-match {
+  padding: 0 0.75rem;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.attack-card-shown .event-show {
+  border-color: var(--accent);
+  background: var(--chosen);
+  color: var(--on-chosen);
 }
 
 .attack-cards > li > div {

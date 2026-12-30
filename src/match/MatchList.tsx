@@ -6,6 +6,7 @@ import type { Match } from './match'
 import { matchAddress, parseAddress, reportAddress } from './matchAddress'
 import { describeContents, formatDate, formatMatchTitle } from './matchLabels'
 import { deleteMatch, listMatches } from './matchStore'
+import { TeamList } from '../team/TeamList'
 import type { UnsavedMatchRef } from './useSavedMatch'
 
 type MatchListProps = {
@@ -49,67 +50,70 @@ export function MatchList({ unsavedRef, onCreate }: MatchListProps) {
   }
 
   return (
-    <section className="card" aria-labelledby="matches-heading">
-      <div className="heading-row">
-        <h2 id="matches-heading">Mecze</h2>
-        <button type="button" className="primary" onClick={onCreate}>
-          Nowy mecz
-        </button>
-      </div>
-      <ImportMatch
-        unsavedRef={unsavedRef}
-        onImported={(id) => {
-          // Reading the file takes a moment, and the coach may have opened another match.
-          if (!parseAddress(location.hash)) location.hash = reportAddress(id)
-        }}
-      />
+    <>
+      <section className="card" aria-labelledby="matches-heading">
+        <div className="heading-row">
+          <h2 id="matches-heading">Mecze</h2>
+          <button type="button" className="primary" onClick={onCreate}>
+            Nowy mecz
+          </button>
+        </div>
+        <ImportMatch
+          unsavedRef={unsavedRef}
+          onImported={(id) => {
+            // Reading the file takes a moment, and the coach may have opened another match.
+            if (!parseAddress(location.hash)) location.hash = reportAddress(id)
+          }}
+        />
 
-      {problem && (
-        <p className="error" role="alert">
-          {problem}
-        </p>
-      )}
-      {matches?.length === 0 && <p>Nie ma jeszcze żadnego meczu.</p>}
+        {problem && (
+          <p className="error" role="alert">
+            {problem}
+          </p>
+        )}
+        {matches?.length === 0 && <p>Nie ma jeszcze żadnego meczu.</p>}
 
-      <ul className="match-list">
-        {matches?.map((match) => (
-          <li key={match.id}>
-            <a href={matchAddress(match.id)}>{formatMatchTitle(match)}</a>
-            <span>
-              {formatDate(match.date)}
-              {match.competition && `, ${match.competition}`}
-            </span>
-            {match.events.length + match.attacks.length > 0 && (
-              <span>{describeContents(match)}</span>
-            )}
-            <BackupControls match={match} />
-            {idToConfirm === match.id ? (
-              <span className="confirm" role="group" aria-label="Potwierdzenie usunięcia">
-                Usunąć na stałe?
+        <ul className="match-list">
+          {matches?.map((match) => (
+            <li key={match.id}>
+              <a href={matchAddress(match.id)}>{formatMatchTitle(match)}</a>
+              <span>
+                {formatDate(match.date)}
+                {match.competition && `, ${match.competition}`}
+              </span>
+              {match.events.length + match.attacks.length > 0 && (
+                <span>{describeContents(match)}</span>
+              )}
+              <BackupControls match={match} />
+              {idToConfirm === match.id ? (
+                <span className="confirm" role="group" aria-label="Potwierdzenie usunięcia">
+                  Usunąć na stałe?
+                  <button
+                    type="button"
+                    className="danger"
+                    onClick={() => void handleDelete(match.id)}
+                  >
+                    Tak, usuń
+                  </button>
+                  <button type="button" autoFocus onClick={() => setIdToConfirm(null)}>
+                    Anuluj
+                  </button>
+                </span>
+              ) : (
                 <button
                   type="button"
                   className="danger"
-                  onClick={() => void handleDelete(match.id)}
+                  aria-label={`Usuń: ${formatMatchTitle(match)}, ${formatDate(match.date)}`}
+                  onClick={() => setIdToConfirm(match.id)}
                 >
-                  Tak, usuń
+                  Usuń
                 </button>
-                <button type="button" autoFocus onClick={() => setIdToConfirm(null)}>
-                  Anuluj
-                </button>
-              </span>
-            ) : (
-              <button
-                type="button"
-                className="danger"
-                aria-label={`Usuń: ${formatMatchTitle(match)}, ${formatDate(match.date)}`}
-                onClick={() => setIdToConfirm(match.id)}
-              >
-                Usuń
-              </button>
-            )}
-          </li>
-        ))}
-      </ul>
-    </section>
+              )}
+            </li>
+          ))}
+        </ul>
+      </section>
+      <TeamList matches={matches ?? []} />
+    </>
   )
 }

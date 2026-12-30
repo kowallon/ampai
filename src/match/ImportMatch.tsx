@@ -1,4 +1,4 @@
-import { useRef, useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { isSameData, rememberBackup } from './backupStore'
 import type { Match } from './match'
 import { openMatchFile } from './matchFile'
@@ -14,7 +14,7 @@ import type { UnsavedMatchRef } from './useSavedMatch'
 
 type ImportMatchProps = {
   unsavedRef: UnsavedMatchRef
-  onImported: () => void
+  onImported: (id: string) => void
 }
 
 /** Opens a match from a file. A match that is already in the browser is never replaced silently. */
@@ -23,6 +23,7 @@ export function ImportMatch({ unsavedRef, onImported }: ImportMatchProps) {
   const [conflict, setConflict] = useState<{ fromFile: Match; current: Match } | null>(null)
   const [message, setMessage] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
+  const [isDragging, setIsDragging] = useState(false)
 
   const show = (texts: { message?: string; problem?: string }) => {
     setConflict(null)
@@ -41,8 +42,7 @@ export function ImportMatch({ unsavedRef, onImported }: ImportMatchProps) {
     // Otherwise the match screen would bring the replaced version back.
     if (unsavedRef.current?.id === match.id) unsavedRef.current = null
     await rememberBackup(match).catch(() => {})
-    show({ message: `Wczytano mecz: ${describeMatch(match)}.` })
-    onImported()
+    onImported(match.id)
   }
 
   const open = async (file: File) => {
@@ -68,11 +68,46 @@ export function ImportMatch({ unsavedRef, onImported }: ImportMatchProps) {
     else await save(fromFile)
   }
 
+  // The whole page takes the file, because missing a small box would open the file in the browser.
+  // Without a list of dependencies, so a drop always uses the newest "open".
+  useEffect(() => {
+    const hasFiles = (event: DragEvent) => event.dataTransfer?.types.includes('Files') ?? false
+    const allow = (event: DragEvent) => {
+      if (!hasFiles(event)) return
+      event.preventDefault()
+      setIsDragging(true)
+    }
+    const leave = (event: DragEvent) => {
+      // Null only when the file leaves the window, not when it moves between elements.
+      if (event.relatedTarget === null) setIsDragging(false)
+    }
+    const drop = (event: DragEvent) => {
+      if (!hasFiles(event)) return
+      event.preventDefault()
+      setIsDragging(false)
+      const [file, ...others] = event.dataTransfer!.files
+      if (others.length > 0) {
+        show({ problem: 'Wczytaj jeden plik naraz. Zapisane mecze się nie zmieniły.' })
+      } else if (file) void open(file)
+    }
+    window.addEventListener('dragover', allow)
+    window.addEventListener('dragleave', leave)
+    window.addEventListener('drop', drop)
+    return () => {
+      window.removeEventListener('dragover', allow)
+      window.removeEventListener('dragleave', leave)
+      window.removeEventListener('drop', drop)
+    }
+  })
+
   return (
-    <div className="import">
+    <div className={isDragging ? 'import import-dragging' : 'import'}>
       <button type="button" onClick={() => inputRef.current?.click()}>
         Wczytaj plik
-      </button>
+      </button>{' '}
+      <span className="hint">
+        {isDragging ? 'Upuść plik, aby otworzyć raport.' : 'albo przeciągnij go na stronę. Otworzy się raport.'}
+      </span>
       <input
         ref={inputRef}
         type="file"

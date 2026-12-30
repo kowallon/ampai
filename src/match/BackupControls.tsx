@@ -5,8 +5,10 @@ import type { Match } from './match'
 import { downloadMatchFile } from './matchFile'
 import { formatDate, formatMatchTitle } from './matchLabels'
 
+type BackupControlsProps = { match: Match; label?: string }
+
 /** Downloads the match and reminds about changes that are not in the last downloaded file. */
-export function BackupControls({ match }: { match: Match }) {
+export function BackupControls({ match, label = 'Pobierz plik' }: BackupControlsProps) {
   const { id } = match
   /** Undefined while it is loading, so the reminder does not flash; null means "no copy yet". */
   const [backup, setBackup] = useState<Match | null | undefined>(undefined)
@@ -38,13 +40,13 @@ export function BackupControls({ match }: { match: Match }) {
       {isReminding && <span className="backup-reminder">Zmiany bez kopii w pliku</span>}
       <button
         type="button"
-        aria-label={`Pobierz plik: ${formatMatchTitle(match)}, ${formatDate(match.date)}`}
+        aria-label={`${label}: ${formatMatchTitle(match)}, ${formatDate(match.date)}`}
         onClick={(event) => {
           download()
           releaseFocusAfterMouseClick(event)
         }}
       >
-        Pobierz plik
+        {label}
       </button>
       {isDownloaded && !isReminding && (
         <p className="backup-note" role="status">

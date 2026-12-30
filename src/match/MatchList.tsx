@@ -3,7 +3,7 @@ import { BackupControls } from './BackupControls'
 import { forgetBackup } from './backupStore'
 import { ImportMatch } from './ImportMatch'
 import type { Match } from './match'
-import { matchAddress } from './matchAddress'
+import { matchAddress, parseAddress, reportAddress } from './matchAddress'
 import { describeContents, formatDate, formatMatchTitle } from './matchLabels'
 import { deleteMatch, listMatches } from './matchStore'
 import type { UnsavedMatchRef } from './useSavedMatch'
@@ -14,8 +14,6 @@ type MatchListProps = {
 }
 
 export function MatchList({ unsavedRef, onCreate }: MatchListProps) {
-  /** Changes after every opened file, so the list and its reminders are read again. */
-  const [importCount, setImportCount] = useState(0)
   const [matches, setMatches] = useState<Match[] | null>(null)
   const [idToConfirm, setIdToConfirm] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -35,7 +33,7 @@ export function MatchList({ unsavedRef, onCreate }: MatchListProps) {
     return () => {
       cancelled = true
     }
-  }, [importCount])
+  }, [])
 
   const handleDelete = async (id: string) => {
     setIdToConfirm(null)
@@ -60,7 +58,10 @@ export function MatchList({ unsavedRef, onCreate }: MatchListProps) {
       </div>
       <ImportMatch
         unsavedRef={unsavedRef}
-        onImported={() => setImportCount((count) => count + 1)}
+        onImported={(id) => {
+          // Reading the file takes a moment, and the coach may have opened another match.
+          if (!parseAddress(location.hash)) location.hash = reportAddress(id)
+        }}
       />
 
       {problem && (
@@ -81,7 +82,7 @@ export function MatchList({ unsavedRef, onCreate }: MatchListProps) {
             {match.events.length + match.attacks.length > 0 && (
               <span>{describeContents(match)}</span>
             )}
-            <BackupControls key={importCount} match={match} />
+            <BackupControls match={match} />
             {idToConfirm === match.id ? (
               <span className="confirm" role="group" aria-label="Potwierdzenie usunięcia">
                 Usunąć na stałe?

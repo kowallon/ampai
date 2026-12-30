@@ -4,6 +4,7 @@ import { formatTime } from '../player/time'
 import type { PlayerCommands } from '../player/useYouTubePlayer'
 import { VideoPlayer } from '../player/VideoPlayer'
 import { formatYouTubeLink } from '../player/youtubeLink'
+import { BackupControls } from './BackupControls'
 import type { Match, MatchEvent, Shot, TeamSide } from './match'
 import { matchAddress } from './matchAddress'
 import { getHighlights, sortEvents } from './matchEvents'
@@ -121,10 +122,16 @@ function Report({ match, onChange, children }: ReportProps) {
         {formatDate(match.date)}
         {match.competition && `, ${match.competition}`}
       </p>
-      <button className="primary no-print" type="button" onClick={() => window.print()}>
-        Drukuj lub zapisz jako PDF
-      </button>
-      <p className="hint no-print">PDF zawiera tylko rozwinięte sekcje.</p>
+      <div className="controls no-print">
+        <BackupControls match={match} label="Pobierz plik raportu" />
+        <button type="button" onClick={() => window.print()}>
+          Drukuj lub zapisz jako PDF
+        </button>
+      </div>
+      <p className="hint no-print">
+        Odbiorca przeciąga plik raportu na stronę AmpAi i widzi ten raport, z filmem i filtrami. W
+        pliku jest cały mecz, także ukryte dane rywala. PDF zawiera tylko rozwinięte sekcje.
+      </p>
       <label className="checkbox no-print">
         <input
           type="checkbox"

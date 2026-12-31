@@ -10,6 +10,7 @@ import { formatTime } from '../player/time'
 import { formatCount, MATCH_FORMS, type CountForms } from '../team/counts'
 import type { Ending, Pass, Rival, RivalMatch, RivalSetPiece } from './rival'
 import type { PlacedPlayer, PlayerRole, Tool } from './setPieceDraft'
+import { summarizeSetPieces } from './setPieceSummary'
 
 type Kind = NonNullable<RivalSetPiece['kind']>
 export const KIND_LABELS: Record<Kind, string> = {
@@ -68,7 +69,22 @@ export const TOOL_HINTS: Record<Tool, string> = {
   shot: 'Kliknij miejsce, z którego padł strzał, albo zawodnika, który strzelał.',
 }
 
+/** A goal is also a shot here, unless the defending team scored it. */
+export const ENDING_FILTER_LABELS = {
+  shot: ENDING_LABELS.shot,
+  goal: SHOT_RESULT_LABELS.goal,
+  kept: ENDING_LABELS.kept,
+  lost: ENDING_LABELS.lost,
+}
+
 const SET_PIECE_FORMS: CountForms = ['stały fragment', 'stałe fragmenty', 'stałych fragmentów']
+/** After "z": z 1 meczu, z 2 meczów. */
+const FROM_MATCHES_FORMS: CountForms = ['meczu', 'meczów', 'meczów']
+const FROM_SET_PIECES_FORMS: CountForms = [
+  'stałego fragmentu',
+  'stałych fragmentów',
+  'stałych fragmentów',
+]
 
 /** Parts of a rival, to say what differs between two versions of it. */
 export const RIVAL_PART_LABELS: Record<Exclude<keyof Rival, 'id' | 'formatVersion'>, string> = {
@@ -102,6 +118,29 @@ export function describeSetPiece(setPiece: RivalSetPiece): string {
   ].join(', ')
 }
 
+/** "16:41, Rożny, Czerwoni, 28.12.2026" */
+export function describeSetPieceWithMatch(setPiece: RivalSetPiece, { matches }: Rival): string {
+  const match = matches.find(({ id }) => id === setPiece.matchId)
+  return `${describeSetPiece(setPiece)}${match ? `, ${describeRivalMatch(match)}` : ''}`
+}
+
+/** "3 stałe fragmenty z 2 meczów", so a count is never shown without its basis. */
+export function describeBasis(setPieces: RivalSetPiece[]): string {
+  const count = formatCount(setPieces.length, SET_PIECE_FORMS)
+  return setPieces.length === 0 ? count : `${count} ${describeSource(setPieces)}`
+}
+
+/** "Pokazane 3 z 10 stałych fragmentów, z 2 meczów." */
+export function describeFiltered(visible: RivalSetPiece[], total: number): string {
+  const count = `Pokazane ${visible.length} z ${formatCount(total, FROM_SET_PIECES_FORMS)}`
+  return visible.length === 0 ? `${count}.` : `${count}, ${describeSource(visible)}.`
+}
+
+function describeSource(setPieces: RivalSetPiece[]): string {
+  const { matches } = summarizeSetPieces(setPieces)
+  return `z ${formatCount(matches, FROM_MATCHES_FORMS)}`
+}
+
 function describeEnding(ending: Ending): string {
   const label = ENDING_LABELS[ending.kind]
   return ending.kind === 'shot' ? `${label}: ${RIVAL_SHOT_LABELS[ending.shot.result]}` : label
@@ -120,7 +159,11 @@ export function describePlacedPlayer({ role, number }: Pick<PlacedPlayer, 'role'
 }
 
 /** Read out instead of the map. */
-export function describeMap(setPiece: RivalSetPiece, shot: object | null): string {
+export function describeMap(
+  setPiece: RivalSetPiece,
+  shot: object | null,
+  title = 'Połowa boiska z bramką na górze',
+): string {
   const { ball, attackers, defenders, goalkeeper, passes, runs } = setPiece
   const parts = [
     ...(ball ? ['piłka'] : []),
@@ -131,7 +174,20 @@ export function describeMap(setPiece: RivalSetPiece, shot: object | null): strin
     ...(runs.length > 0 ? [`ruch bez piłki: ${runs.length}`] : []),
     ...(shot ? ['strzał'] : []),
   ]
-  return `Połowa boiska z bramką na górze: ${parts.join(', ') || 'nic nie zaznaczono'}`
+  return `${title}: ${parts.join(', ') || 'nic nie zaznaczono'}`
+}
+
+/** Read out instead of the common map. */
+export function describeCommonMap(setPieces: RivalSetPiece[]): string {
+  const { endings } = summarizeSetPieces(setPieces)
+  const balls = setPieces.filter(({ ball }) => ball).length
+  const passes = setPieces.filter(({ ball, passes: [first] }) => ball && first).length
+  return [
+    `Wspólna mapa: miejsca piłki: ${balls}`,
+    `pierwsze podania: ${passes}`,
+    `strzały: ${endings.counts.shot}`,
+    ...(endings.counts['own-goal'] > 0 ? [`samobóje broniących: ${endings.counts['own-goal']}`] : []),
+  ].join(', ')
 }
 
 export function describeMatchRemoval(setPieceCount: number): string {

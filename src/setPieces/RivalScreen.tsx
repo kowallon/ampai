@@ -1,4 +1,4 @@
-import { useState } from 'react'
+import { useEffect, useRef, useState } from 'react'
 import { Field } from '../match/Field'
 import type { Parsed } from '../match/matchFields'
 import { getToday } from '../match/matchLabels'
@@ -24,7 +24,7 @@ import { loadRival, saveRival } from './rivalStore'
 import { RivalVideo, type RivalMoment } from './RivalVideo'
 import { editSetPiece, type SetPieceDraft } from './setPieceDraft'
 import { SetPieceForm } from './SetPieceForm'
-import { SetPieceList } from './SetPieceList'
+import { SetPiecePatterns } from './SetPiecePatterns'
 import { useRivals, type UnsavedRivalRef } from './useRivals'
 
 const RIVAL_STORE: RecordStore<Rival> = { load: loadRival, save: saveRival }
@@ -79,6 +79,7 @@ function RivalWorkspace({ rival, unsavedRef, onChange }: RivalWorkspaceProps) {
   // Remembered from the start: a corrected date changes the order, but not the open match.
   const [matchId, setMatchId] = useState(() => sortRivalMatches(rival.matches)[0]?.id ?? null)
   const [moment, setMoment] = useState<RivalMoment | null>(null)
+  const workspaceRef = useRef<HTMLDivElement>(null)
   const [draft, setDraft] = useState<SetPieceDraft | null>(null)
   const [player, setPlayer] = useState<PlayerCommands | null>(null)
   const { rivals } = useRivals(unsavedRef)
@@ -86,6 +87,11 @@ function RivalWorkspace({ rival, unsavedRef, onChange }: RivalWorkspaceProps) {
   const otherRivals = (rivals ?? []).filter(({ id }) => id !== rival.id)
   const match = rival.matches.find(({ id }) => id === matchId)
   const shown = rival.setPieces.find(({ id }) => id === moment?.setPieceId) ?? null
+
+  // The small maps are far below the video. It waits for the right match to be drawn.
+  useEffect(() => {
+    if (moment?.play) workspaceRef.current?.scrollIntoView({ block: 'start' })
+  }, [moment])
 
   const openMatch = (id: string | null) => {
     setMatchId(id)
@@ -132,7 +138,7 @@ function RivalWorkspace({ rival, unsavedRef, onChange }: RivalWorkspaceProps) {
       />
 
       {match && (
-        <div className="workspace rival-workspace" key={match.id}>
+        <div className="workspace rival-workspace" key={match.id} ref={workspaceRef}>
           <RivalVideo match={match} moment={moment} onPlayer={setPlayer} />
           <div>
             <SetPieceForm
@@ -160,7 +166,7 @@ function RivalWorkspace({ rival, unsavedRef, onChange }: RivalWorkspaceProps) {
         </div>
       )}
 
-      <SetPieceList
+      <SetPiecePatterns
         rival={rival}
         shownId={moment?.setPieceId ?? null}
         disabled={draft !== null}
@@ -176,6 +182,20 @@ function RivalWorkspace({ rival, unsavedRef, onChange }: RivalWorkspaceProps) {
           }))
         }
       />
+
+      <section className="card" aria-labelledby="rival-notes-heading">
+        <h3 id="rival-notes-heading">Wnioski trenera</h3>
+        <textarea
+          aria-labelledby="rival-notes-heading"
+          className="coach-notes"
+          rows={6}
+          value={rival.notes}
+          onChange={(event) => {
+            const notes = event.target.value
+            onChange((current) => ({ ...current, notes }))
+          }}
+        />
+      </section>
 
       <form className="card" onSubmit={(event) => event.preventDefault()}>
         <Field

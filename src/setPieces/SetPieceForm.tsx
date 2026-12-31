@@ -25,9 +25,9 @@ import {
 import {
   changeShot,
   clickMap,
-  editSetPiece,
   finishDraft,
   getChosenPlayer,
+  getDrawnSavedShot,
   getDrawnShot,
   parseChosenNumber,
   parseOptionalNumber,
@@ -44,7 +44,7 @@ import {
   type SetPieceDraft,
   type Tool,
 } from './setPieceDraft'
-import { SetPieceLegend, SetPieceMap } from './SetPieceMap'
+import { MapLegend, SetPieceMap } from './SetPieceMap'
 
 type SetPieceFormProps = {
   match: RivalMatch
@@ -164,12 +164,12 @@ export function SetPieceForm({
 }
 
 function SavedMap({ setPiece, size }: { setPiece: RivalSetPiece; size: Match['pitch'] }) {
-  const shot = getDrawnShot(editSetPiece(setPiece))
+  const shot = getDrawnSavedShot(setPiece)
   return (
     <div>
       <p>{describeSetPiece(setPiece)}</p>
       <SetPieceMap setPiece={setPiece} size={size} shot={shot} />
-      <SetPieceLegend setPiece={setPiece} shot={shot} />
+      <MapLegend label="Legenda mapy" drawn={[{ ...setPiece, shot }]} />
       {setPiece.note && <p className="printed-notes">{setPiece.note}</p>}
     </div>
   )

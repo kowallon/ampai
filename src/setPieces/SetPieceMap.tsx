@@ -2,6 +2,7 @@ import type { MouseEvent, ReactNode } from 'react'
 import { StepShape } from '../match/AttackDrawing'
 import type { Match, PitchPosition, Shot } from '../match/match'
 import { MARGIN, PitchLines, ShotLine, type Point } from '../match/PitchDrawing'
+import { toOptions } from '../match/matchLabels'
 import { getAimPosition } from '../match/shotAim'
 import { ShotMarker } from '../match/ShotMap'
 import { toHalfPosition, toMapPoint } from './halfPitch'
@@ -25,10 +26,19 @@ type SetPieceMapProps = {
   /** Ids of players marked for a correction or a run. */
   markedIds?: (string | null | undefined)[]
   onPick?: (position: PitchPosition) => void
+  /** The beginning of the text read out instead of the map. */
+  title?: string
 }
 
 /** The attacked half with its goal at the top, the players, passes, runs and the shot. */
-export function SetPieceMap({ setPiece, size, shot, markedIds = [], onPick }: SetPieceMapProps) {
+export function SetPieceMap({
+  setPiece,
+  size,
+  shot,
+  markedIds = [],
+  onPick,
+  title,
+}: SetPieceMapProps) {
   const { ball, passes, runs, attackers } = setPiece
   const toPoint = (position: PitchPosition) => toMapPoint(position, size)
   const center = { x: size.widthMeters / 2, y: size.lengthMeters / 4 }
@@ -62,7 +72,7 @@ export function SetPieceMap({ setPiece, size, shot, markedIds = [], onPick }: Se
   }
 
   return (
-    <HalfPitch size={size} label={describeMap(setPiece, shot)} onClick={onPick && pick}>
+    <HalfPitch size={size} label={describeMap(setPiece, shot, title)} onClick={onPick && pick}>
       {shot && shotPoint && shot.aim !== null && (
         <ShotLine from={shotPoint} to={toPoint(getAimPosition(shot.aim, size))} />
       )}
@@ -111,7 +121,8 @@ type HalfPitchProps = {
   children: ReactNode
 }
 
-function HalfPitch({ size, label, onClick, children }: HalfPitchProps) {
+/** An empty attacked half with its goal at the top. */
+export function HalfPitch({ size, label, onClick, children }: HalfPitchProps) {
   const { lengthMeters, widthMeters } = size
   const width = widthMeters + 2 * MARGIN
   const height = lengthMeters / 2 + MARGIN
@@ -155,7 +166,7 @@ function Mark({ point, isCovered, className, children }: MarkProps) {
   )
 }
 
-function BallSign() {
+export function BallSign() {
   return <circle className="pitch-marker" r={BALL_RADIUS} />
 }
 
@@ -182,24 +193,35 @@ function PlayerSign({ role, number }: { role: PlayerRole; number: number | null 
   }
 }
 
-/** Explains only the signs that are really on the map. */
-export function SetPieceLegend({
-  setPiece,
-  shot,
-}: Pick<SetPieceMapProps, 'setPiece' | 'shot'>) {
-  const { ball, passes, runs } = setPiece
+type MapLegendProps = {
+  label: string
+  /** What is drawn on one map or on many, each with its shot. */
+  drawn: (Pick<RivalSetPiece, 'ball' | 'passes'> &
+    Partial<Pick<RivalSetPiece, 'attackers' | 'defenders' | 'goalkeeper' | 'runs'>> & {
+      shot: DrawnRivalShot | null
+    })[]
+}
+
+/** Explains only the signs that are really on the maps. */
+export function MapLegend({ label, drawn }: MapLegendProps) {
+  const players = drawn.flatMap(({ attackers = [], defenders = [], goalkeeper = null }) =>
+    getPlayers({ attackers, defenders, goalkeeper }),
+  )
   const roles = (['attacker', 'defender', 'goalkeeper'] as const).filter((role) =>
-    getPlayers(setPiece).some((player) => player.role === role),
+    players.some((player) => player.role === role),
   )
   const arrows = [
     ...(['ground-pass', 'high-pass'] as const)
-      .filter((kind) => passes.some((pass) => pass.kind === kind))
+      .filter((kind) => drawn.some(({ passes }) => passes.some((pass) => pass.kind === kind)))
       .map((kind) => [kind, PASS_LABELS[kind]] as const),
-    ...(runs.length > 0 ? [['run', RUN_LABEL] as const] : []),
+    ...(drawn.some(({ runs = [] }) => runs.length > 0) ? [['run', RUN_LABEL] as const] : []),
   ]
+  const results = toOptions(RIVAL_SHOT_LABELS).filter(([result]) =>
+    drawn.some(({ shot }) => shot?.result === result),
+  )
   return (
-    <ul className="legend" aria-label="Legenda mapy">
-      {ball && (
+    <ul className="legend" aria-label={label}>
+      {drawn.some(({ ball }) => ball) && (
         <LegendItem label="Piłka">
           <BallSign />
         </LegendItem>
@@ -211,7 +233,7 @@ export function SetPieceLegend({
           </g>
         </LegendItem>
       ))}
-      {arrows.map(([kind, label]) => (
+      {arrows.map(([kind, arrowLabel]) => (
         <li key={kind}>
           <svg className="legend-marker legend-step" viewBox="0 -2 8 4" aria-hidden="true">
             <StepShape
@@ -222,14 +244,14 @@ export function SetPieceLegend({
               gap={0}
             />
           </svg>
-          {label}
+          {arrowLabel}
         </li>
       ))}
-      {shot?.result && (
-        <LegendItem label={`Strzał: ${RIVAL_SHOT_LABELS[shot.result].toLowerCase()}`}>
-          <ShotSign result={shot.result} />
+      {results.map(([result, resultLabel]) => (
+        <LegendItem key={result} label={`Strzał: ${resultLabel.toLowerCase()}`}>
+          <ShotSign result={result} />
         </LegendItem>
-      )}
+      ))}
     </ul>
   )
 }

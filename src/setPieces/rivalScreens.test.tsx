@@ -34,6 +34,8 @@ const region = (name: string | RegExp) => within(screen.getByRole('region', { na
 const setPieces = () =>
   region(/^Stałe fragmenty/)
     .queryAllByRole('listitem')
+    // The legend of the maps is a list too.
+    .filter((item) => !item.closest('.legend'))
     .map((item) => item.querySelector('.event-show')?.textContent)
 
 /** jsdom reports the changed address with a delay. */

@@ -594,6 +594,59 @@ circle.attack-target {
   stroke-width: 0.6;
 }
 
+.set-piece-card-map {
+  cursor: pointer;
+}
+
+.set-piece-summary {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(24rem, 100%), 1fr));
+  gap: 1rem 1.5rem;
+}
+
+.set-piece-summary > * {
+  min-width: 0;
+}
+
+.tallies {
+  display: grid;
+  grid-template-columns: repeat(auto-fit, minmax(min(14rem, 100%), 1fr));
+  align-content: start;
+  gap: 1rem 1.5rem;
+}
+
+.tallies table {
+  align-self: start;
+  border-collapse: collapse;
+  font-variant-numeric: tabular-nums;
+}
+
+.tallies caption {
+  font-weight: 700;
+  text-align: left;
+}
+
+.tallies th,
+.tallies td {
+  padding: 0.25rem 0.5rem;
+  border-bottom: 1px solid var(--border);
+  text-align: right;
+}
+
+.tallies tbody th {
+  font-weight: normal;
+  text-align: left;
+}
+
+.tallies thead th:first-child {
+  text-align: left;
+}
+
+.tallies .hint {
+  grid-column: 1 / -1;
+  margin: 0;
+}
+
 .shot-unknown {
   fill: none;
   stroke: var(--mark);

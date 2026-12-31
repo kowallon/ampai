@@ -8,7 +8,7 @@ import { getAimPosition } from './shotAim'
 
 export const SHOT_MARKER_RADIUS = 1.1
 /** From the least to the most important, so goals are drawn on top. */
-const RESULTS: Shot['result'][] = ['missed', 'blocked', 'saved', 'own-goal', 'goal']
+export const RESULTS: Shot['result'][] = ['missed', 'blocked', 'saved', 'own-goal', 'goal']
 
 /** A shot from any match, ready to be drawn. */
 export type MapShot = {

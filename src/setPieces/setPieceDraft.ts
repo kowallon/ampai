@@ -405,6 +405,10 @@ export function getDrawnShot({ endingKind, shot }: SetPieceDraft): DrawnRivalSho
   }
 }
 
+export function getDrawnSavedShot(setPiece: RivalSetPiece): DrawnRivalShot | null {
+  return getDrawnShot(editSetPiece(setPiece))
+}
+
 export type DrawnRivalShot = Pick<ShotDraft, 'result' | 'aim'> & { position: PitchPosition }
 
 function isSame(a: PlayerRef, b: PlayerRef): boolean {

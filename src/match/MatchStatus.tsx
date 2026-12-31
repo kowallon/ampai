@@ -1,4 +1,4 @@
-import type { SaveStatus } from './useSavedMatch'
+import type { SaveStatus } from '../useSavedRecord'
 
 /** Shown instead of a match that is still loading or cannot be opened. */
 export function LoadMessage({ problem }: { problem: 'missing' | 'failed' | null }) {

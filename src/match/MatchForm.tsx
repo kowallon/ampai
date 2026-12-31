@@ -1,4 +1,3 @@
-import { useEffect, useState } from 'react'
 import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
 import { Field } from './Field'
 import type { Match, Team, TeamSide } from './match'
@@ -13,8 +12,7 @@ import {
   parseText,
 } from './matchFields'
 import { getTeamName, TEAM_LABELS } from './matchLabels'
-import { listMatches } from './matchStore'
-import { getTeamNames } from './teamNames'
+import { useSavedTeamNames } from './useSavedTeamNames'
 
 type MatchFormProps = {
   match: Match
@@ -78,27 +76,6 @@ export function MatchForm({ match, onChange }: MatchFormProps) {
       </div>
     </form>
   )
-}
-
-/** Names from the other matches; this one would suggest what the coach is just typing. */
-function useSavedTeamNames(currentId: string): string[] {
-  const [names, setNames] = useState<string[]>([])
-
-  useEffect(() => {
-    let cancelled = false
-    listMatches().then(
-      (matches) => {
-        if (!cancelled) setNames(getTeamNames(matches.filter(({ id }) => id !== currentId)))
-      },
-      // Suggestions are only a help, so without them the form simply works as before.
-      () => {},
-    )
-    return () => {
-      cancelled = true
-    }
-  }, [currentId])
-
-  return names
 }
 
 function OwnTeamField({ match, onChange }: MatchFormProps) {

@@ -5,15 +5,18 @@ import type { Match } from './match'
  * "Wisła" and "wisła " are the same team; the spelling comes from the first match on the list.
  */
 export function getTeamNames(matches: Pick<Match, 'teams'>[]): string[] {
-  const names = new Map<string, string>()
-  for (const { teams } of matches) {
-    for (const { name } of [teams.home, teams.away]) {
-      const trimmed = trimTeamName(name)
-      const key = getTeamKey(name)
-      if (trimmed && !names.has(key)) names.set(key, trimmed)
-    }
+  return uniqueTeamNames(matches.flatMap(({ teams }) => [teams.home.name, teams.away.name]))
+}
+
+/** Each team once and in alphabetical order, with the first spelling on the list. */
+export function uniqueTeamNames(names: string[]): string[] {
+  const unique = new Map<string, string>()
+  for (const name of names) {
+    const trimmed = trimTeamName(name)
+    const key = getTeamKey(name)
+    if (trimmed && !unique.has(key)) unique.set(key, trimmed)
   }
-  return [...names.values()].sort((a, b) => a.localeCompare(b, 'pl'))
+  return [...unique.values()].sort((a, b) => a.localeCompare(b, 'pl'))
 }
 
 /** The same for every spelling of one team; empty when the team has no name. */

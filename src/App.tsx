@@ -6,12 +6,16 @@ import { MatchList } from './match/MatchList'
 import { MatchScreen } from './match/MatchScreen'
 import { canSaveMatches } from './match/matchStore'
 import { ReportScreen } from './match/ReportScreen'
+import type { Rival } from './setPieces/rival'
+import { RivalList } from './setPieces/RivalList'
+import { RivalScreen } from './setPieces/RivalScreen'
 import { TeamScreen } from './team/TeamScreen'
 import { ThemeSwitch } from './ThemeSwitch'
 
 export function App() {
   const open = useOpenScreen()
   const unsavedRef = useRef<Match | null>(null)
+  const unsavedRivalRef = useRef<Rival | null>(null)
   const [isStorageBlocked, setIsStorageBlocked] = useState(false)
 
   useEffect(() => {
@@ -44,6 +48,8 @@ export function App() {
         <ReportScreen key={open.id} id={open.id} unsavedRef={unsavedRef} />
       ) : open?.screen === 'team' ? (
         <TeamScreen key={open.name} name={open.name} unsavedRef={unsavedRef} />
+      ) : open?.screen === 'rival' ? (
+        <RivalScreen key={open.id} id={open.id} unsavedRef={unsavedRivalRef} />
       ) : open ? (
         <MatchScreen key={open.id} id={open.id} unsavedRef={unsavedRef} />
       ) : (
@@ -53,6 +59,7 @@ export function App() {
             dlatego po pracy pobierz plik z kopią. Możesz go też wczytać na innym komputerze.
           </p>
           <MatchList unsavedRef={unsavedRef} onCreate={createAndOpen} />
+          <RivalList unsavedRef={unsavedRivalRef} />
         </>
       )}
     </main>

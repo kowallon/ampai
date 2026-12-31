@@ -19,7 +19,13 @@ export function App() {
   const [isStorageBlocked, setIsStorageBlocked] = useState(false)
 
   useEffect(() => {
-    void canSaveMatches().then((canSave) => setIsStorageBlocked(!canSave))
+    let cancelled = false
+    void canSaveMatches().then((canSave) => {
+      if (!cancelled) setIsStorageBlocked(!canSave)
+    })
+    return () => {
+      cancelled = true
+    }
   }, [])
 
   const createAndOpen = () => {

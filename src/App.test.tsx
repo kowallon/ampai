@@ -2,6 +2,7 @@ import { act, fireEvent, render, screen } from '@testing-library/react'
 import { StrictMode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from './App'
+import { canSaveMatches } from './match/matchStore'
 import { FakePlayer, installFakeYouTube, removeFakeYouTube } from './player/fakeYouTube'
 
 const LINK = 'https://www.youtube.com/watch?v=abc_DEF-123&t=1001s'
@@ -274,4 +275,19 @@ test('działająca pamięć nie daje ostrzeżenia', async () => {
   await act(async () => new Promise((resolve) => setTimeout(resolve, 50)))
 
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
+})
+
+test('zamknięta strona nie czeka na wynik sprawdzania pamięci', async () => {
+  // fake-indexeddb needs real timers.
+  vi.useRealTimers()
+  const { unmount } = render(<App />)
+  unmount()
+  // Like the end of a test file: React would need the window to change anything.
+  vi.stubGlobal('window', undefined)
+  try {
+    await canSaveMatches()
+    await new Promise((resolve) => setTimeout(resolve, 20))
+  } finally {
+    vi.unstubAllGlobals()
+  }
 })

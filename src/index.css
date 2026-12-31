@@ -27,6 +27,8 @@
   --pitch-ink: #000;
   --mark: #ffeb3b;
   --heat: #12063d;
+  --defender: #0b2a6b;
+  --goalkeeper: #ff9d2e;
 
   --radius: 0.5rem;
 }
@@ -422,6 +424,10 @@ legend {
     align-items: start;
   }
 
+  .rival-workspace {
+    align-items: start;
+  }
+
   .team-video {
     position: sticky;
     top: 1rem;
@@ -554,6 +560,45 @@ circle.attack-target {
 .attack-shot-chosen .attack-shot-ring {
   stroke: var(--pitch-line);
   stroke-width: 0.4;
+}
+
+.set-piece-attacker {
+  fill: var(--pitch-line);
+  stroke: var(--pitch-ink);
+  stroke-width: 0.25;
+}
+
+.set-piece-attacker text {
+  fill: var(--pitch-ink);
+  stroke: none;
+  font-size: 1.5px;
+  font-weight: 700;
+  text-anchor: middle;
+}
+
+.set-piece-defender {
+  fill: var(--defender);
+  stroke: var(--pitch-line);
+  stroke-width: 0.25;
+}
+
+.set-piece-goalkeeper {
+  fill: var(--goalkeeper);
+  stroke: var(--pitch-ink);
+  stroke-width: 0.25;
+}
+
+/* A thicker outline too, so it is visible without colors. */
+.set-piece-marked {
+  stroke: var(--mark);
+  stroke-width: 0.6;
+}
+
+.shot-unknown {
+  fill: none;
+  stroke: var(--mark);
+  stroke-width: 0.35;
+  stroke-dasharray: 0.6 0.5;
 }
 
 .goal {

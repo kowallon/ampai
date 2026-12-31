@@ -5,23 +5,25 @@ import { getToday } from '../match/matchLabels'
 import { SaveMessage } from '../match/MatchStatus'
 import { uniqueTeamNames } from '../match/teamNames'
 import { useSavedTeamNames } from '../match/useSavedTeamNames'
-import { formatTime } from '../player/time'
 import type { PlayerCommands } from '../player/useYouTubePlayer'
 import { useSavedRecord, type LoadProblem, type RecordStore } from '../useSavedRecord'
 import {
   changeRivalMatch,
   createRivalMatch,
   findRivalByName,
+  getKnownNumbers,
   removeRivalMatch,
   sortRivalMatches,
   type Rival,
   type RivalSetPiece,
 } from './rival'
+import { RivalBackup } from './RivalBackup'
 import { RivalMatches } from './RivalMatches'
 import { RivalMatchForm } from './RivalMatchForm'
 import { loadRival, saveRival } from './rivalStore'
 import { RivalVideo, type RivalMoment } from './RivalVideo'
-import { SetPieceForm, type SetPieceDraft } from './SetPieceForm'
+import { editSetPiece, type SetPieceDraft } from './setPieceDraft'
+import { SetPieceForm } from './SetPieceForm'
 import { SetPieceList } from './SetPieceList'
 import { useRivals, type UnsavedRivalRef } from './useRivals'
 
@@ -47,6 +49,7 @@ export function RivalScreen({ id, unsavedRef }: RivalScreenProps) {
         <>
           <h2>{rival.name}: stałe fragmenty</h2>
           <SaveMessage status={saveStatus} onRetry={() => change((current) => current)} />
+          <RivalBackup rival={rival} />
           <RivalWorkspace rival={rival} unsavedRef={unsavedRef} onChange={change} />
         </>
       )}
@@ -82,6 +85,7 @@ function RivalWorkspace({ rival, unsavedRef, onChange }: RivalWorkspaceProps) {
   const savedNames = useSavedTeamNames()
   const otherRivals = (rivals ?? []).filter(({ id }) => id !== rival.id)
   const match = rival.matches.find(({ id }) => id === matchId)
+  const shown = rival.setPieces.find(({ id }) => id === moment?.setPieceId) ?? null
 
   const openMatch = (id: string | null) => {
     setMatchId(id)
@@ -128,11 +132,13 @@ function RivalWorkspace({ rival, unsavedRef, onChange }: RivalWorkspaceProps) {
       />
 
       {match && (
-        <div className="workspace" key={match.id}>
+        <div className="workspace rival-workspace" key={match.id}>
           <RivalVideo match={match} moment={moment} onPlayer={setPlayer} />
           <div>
             <SetPieceForm
-              matchId={match.id}
+              match={match}
+              shown={shown}
+              knownNumbers={getKnownNumbers(rival)}
               player={player}
               draft={draft}
               onDraft={setDraft}
@@ -161,8 +167,7 @@ function RivalWorkspace({ rival, unsavedRef, onChange }: RivalWorkspaceProps) {
         onShow={(setPiece) => show(setPiece, true)}
         onEdit={(setPiece) => {
           show(setPiece, false)
-          const { seconds } = setPiece
-          setDraft({ original: setPiece, timeText: seconds === null ? '' : formatTime(seconds) })
+          setDraft(editSetPiece(setPiece))
         }}
         onRemove={(id) =>
           onChange((current) => ({

@@ -5,6 +5,8 @@ import { RemoveButton } from '../match/RemoveButton'
 import { useSavedTeamNames } from '../match/useSavedTeamNames'
 import { createRival, findRivalByName } from './rival'
 import { describeRival } from './rivalLabels'
+import { forgetRivalBackup } from './rivalBackupStore'
+import { RivalBackup } from './RivalBackup'
 import { deleteRival } from './rivalStore'
 import { useRivals, type UnsavedRivalRef } from './useRivals'
 
@@ -29,6 +31,8 @@ export function RivalList({ unsavedRef }: { unsavedRef: UnsavedRivalRef }) {
   const handleDelete = async (id: string) => {
     try {
       await deleteRival(id)
+      // Leaving it would do no harm, so the coach does not have to know.
+      forgetRivalBackup(id).catch(() => {})
       // Otherwise a version that could not be saved would come back.
       if (unsavedRef.current?.id === id) unsavedRef.current = null
       setRivals((current) => current && current.filter((rival) => rival.id !== id))
@@ -41,7 +45,10 @@ export function RivalList({ unsavedRef }: { unsavedRef: UnsavedRivalRef }) {
   return (
     <section className="card" aria-labelledby="rivals-heading">
       <h2 id="rivals-heading">Stałe fragmenty</h2>
-      <p className="hint">Rożne, wolne i auty rywala z kilku meczów, żeby znaleźć jego schematy.</p>
+      <p className="hint">
+        Rożne, wolne i auty rywala z kilku meczów, żeby znaleźć jego schematy. Analizę z pliku otwiera
+        ten sam przycisk „Wczytaj plik” co mecz.
+      </p>
       <form className="link-row" onSubmit={open}>
         <TextField
           label="Drużyna do analizy"
@@ -68,6 +75,7 @@ export function RivalList({ unsavedRef }: { unsavedRef: UnsavedRivalRef }) {
           <li key={rival.id}>
             <a href={rivalAddress(rival.id)}>{rival.name}</a>
             <span>{describeRival(rival)}</span>
+            <RivalBackup rival={rival} />
             <RemoveButton
               label="Usuń"
               description={`Usuń analizę: ${rival.name}`}

@@ -26,20 +26,27 @@ export function needsAim({ type, shotResult }: EventDraft): boolean {
   return type === 'shot' && canHaveAim(shotResult)
 }
 
-/** The marked aim, if it fits the result: only a missed shot can go beside the goal. */
-export function getAim(draft: EventDraft): number | null {
-  const { aim, shotResult } = draft
-  if (aim === null || !needsAim(draft)) return null
-  return shotResult === 'missed' || (aim >= 0 && aim <= 100) ? aim : null
+export type MarkedAim = Pick<Shot, 'aim' | 'aimHeight'>
+
+/**
+ * The marked aim without the parts that do not fit the result: only a missed shot can go beside
+ * the goal or over it.
+ */
+export function fitAim(result: Shot['result'] | null, { aim, aimHeight }: MarkedAim): MarkedAim {
+  const isBetweenPosts = aim !== null && aim >= 0 && aim <= 100
+  if (aim === null || !canHaveAim(result) || (result !== 'missed' && !isBetweenPosts)) {
+    return { aim: null, aimHeight: null }
+  }
+  const isInGoal = isBetweenPosts && aimHeight !== null && aimHeight <= 100
+  return { aim, aimHeight: isInGoal === (result !== 'missed') ? aimHeight : null }
 }
 
-/** The marked height, if it fits the result: only a missed shot can go over the goal. */
+export function getAim(draft: EventDraft): number | null {
+  return needsAim(draft) ? fitAim(draft.shotResult, draft).aim : null
+}
+
 export function getAimHeight(draft: EventDraft): number | null {
-  const aim = getAim(draft)
-  const { aimHeight, shotResult } = draft
-  if (aim === null || aimHeight === null) return null
-  const isInGoal = aim >= 0 && aim <= 100 && aimHeight <= 100
-  return isInGoal === (shotResult !== 'missed') ? aimHeight : null
+  return needsAim(draft) ? fitAim(draft.shotResult, draft).aimHeight : null
 }
 
 export type AimPoint = { aim: number; aimHeight: number }
@@ -48,13 +55,17 @@ export type AimPoint = { aim: number; aimHeight: number }
  * Moves a click to the nearest place that fits the result. A goal or a saved shot is always in the
  * goal, and a missed one clicked inside the goal went over it.
  */
-export function setDraftAim(draft: EventDraft, point: AimPoint): EventDraft {
-  if (draft.shotResult !== 'missed') {
-    return { ...draft, aim: clamp(point.aim, 0, 100), aimHeight: clamp(point.aimHeight, 0, 100) }
+export function moveAim(result: Shot['result'] | null, point: AimPoint): AimPoint {
+  if (result !== 'missed') {
+    return { aim: clamp(point.aim, 0, 100), aimHeight: clamp(point.aimHeight, 0, 100) }
   }
   const aim = clamp(point.aim, -AIM_MARGIN, 100 + AIM_MARGIN)
   const lowest = aim >= 0 && aim <= 100 ? JUST_OVER_GOAL : 0
-  return { ...draft, aim, aimHeight: clamp(point.aimHeight, lowest, 100 + AIM_ABOVE) }
+  return { aim, aimHeight: clamp(point.aimHeight, lowest, 100 + AIM_ABOVE) }
+}
+
+export function setDraftAim(draft: EventDraft, point: AimPoint): EventDraft {
+  return { ...draft, ...moveAim(draft.shotResult, point) }
 }
 
 function clamp(value: number, min: number, max: number): number {

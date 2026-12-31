@@ -198,8 +198,8 @@ type StepShapeProps = Pick<DrawnStep, 'kind'> & {
   gap: number
 }
 
-/** Drawn as if it pointed right, then turned, like Arrow. */
-function StepShape({ kind, from, to, center, gap }: StepShapeProps) {
+/** One arrow without its number. Drawn as if it pointed right, then turned, like Arrow. */
+export function StepShape({ kind, from, to, center, gap }: StepShapeProps) {
   if (kind === 'recovery') {
     return (
       <>

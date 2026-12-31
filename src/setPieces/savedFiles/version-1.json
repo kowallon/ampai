@@ -1,0 +1,96 @@
+{
+ "application": "AmpAi",
+ "rival": {
+  "formatVersion": 1,
+  "id": "przyklad",
+  "name": "Żółci",
+  "matches": [
+   {
+    "id": "mecz-1",
+    "video": { "videoId": "film_nowy_1", "startSeconds": 60 },
+    "date": "2026-11-01",
+    "opponent": "Niebiescy",
+    "pitch": { "lengthMeters": 60, "widthMeters": 40 }
+   },
+   {
+    "id": "mecz-2",
+    "video": null,
+    "date": "2026-10-01",
+    "opponent": "",
+    "pitch": { "lengthMeters": 57.5, "widthMeters": 38 }
+   }
+  ],
+  "setPieces": [
+   {
+    "id": "s1",
+    "matchId": "mecz-1",
+    "seconds": 900,
+    "kind": "corner",
+    "ball": { "x": 100, "y": 0 },
+    "swing": "in",
+    "post": "near",
+    "attackers": [
+     { "id": "a1", "position": { "x": 90, "y": 40 }, "number": 7 },
+     { "id": "a2", "position": { "x": 85, "y": 60 }, "number": null }
+    ],
+    "defenders": [{ "id": "d1", "position": { "x": 95, "y": 45 } }],
+    "goalkeeper": { "x": 99, "y": 50 },
+    "passes": [
+     { "kind": "ground-pass", "to": { "x": 92, "y": 10 } },
+     { "kind": "high-pass", "to": { "x": 93, "y": 42 } }
+    ],
+    "runs": [{ "attackerId": "a1", "to": { "x": 93, "y": 42 } }],
+    "ending": {
+     "kind": "shot",
+     "shot": {
+      "position": { "x": 93, "y": 42 },
+      "playerNumber": 7,
+      "result": "goal",
+      "aim": 20,
+      "aimHeight": 30
+     }
+    },
+    "note": "Krótko rozegrany",
+    "source": "human",
+    "approved": true
+   },
+   {
+    "id": "s2",
+    "matchId": "mecz-1",
+    "seconds": 1001,
+    "kind": "kick-in",
+    "ball": { "x": 80, "y": 100 },
+    "swing": "out",
+    "post": "far",
+    "attackers": [],
+    "defenders": [],
+    "goalkeeper": null,
+    "passes": [],
+    "runs": [],
+    "ending": { "kind": "lost" },
+    "note": "",
+    "source": "ai",
+    "approved": false
+   },
+   {
+    "id": "s3",
+    "matchId": "mecz-2",
+    "seconds": null,
+    "kind": null,
+    "ball": null,
+    "swing": null,
+    "post": null,
+    "attackers": [],
+    "defenders": [],
+    "goalkeeper": null,
+    "passes": [],
+    "runs": [],
+    "ending": null,
+    "note": "",
+    "source": "human",
+    "approved": true
+   }
+  ],
+  "notes": "Szuka krótkiego słupka"
+ }
+}

@@ -1,7 +1,8 @@
 import { openDB } from 'idb'
 import { expect, test } from 'vitest'
 import { createMatch, MATCH_FORMAT_VERSION, type Match } from './match'
-import { formatMatchFile, getMatchFileName, openMatchFile, parseMatchFile } from './matchFile'
+import { openAnalysisFile } from '../openAnalysisFile'
+import { formatMatchFile, getMatchFileName, parseMatchFile } from './matchFile'
 import { loadMatch } from './matchStore'
 
 /** Files kept exactly as each version saved them. Never edit them; add a new one for a new version. */
@@ -120,7 +121,7 @@ test('za duży plik nie jest nawet czytany', async () => {
   const file = new File([], 'film.mp4')
   Object.defineProperty(file, 'size', { value: 2_000_000_000 })
 
-  expect(await openMatchFile(file)).toHaveProperty('error')
+  expect(await openAnalysisFile(file)).toHaveProperty('error')
 })
 
 test('nazwa pliku ma datę i drużyny, bez znaków zakazanych w Windows', () => {

@@ -12,7 +12,7 @@ const CORNER_ARC_RADIUS = 1.5
 /** Drawn only, the laws do not define it. */
 const GOAL_DEPTH = 1.5
 /** Space around the pitch for the goals and for clicks just outside the lines. */
-const MARGIN = 3
+export const MARGIN = 3
 const ARROW_HEAD_LENGTH = 1.6
 
 type PitchDrawingProps = {
@@ -53,18 +53,26 @@ export function PitchDrawing({
       {/* No outline here, because it would make the measured rectangle bigger than the pitch. */}
       <rect className="pitch-grass" width={length} height={width} />
       {background}
-      <g className="pitch-lines">
-        <rect width={length} height={width} />
-        <line x1={length / 2} y1={0} x2={length / 2} y2={width} />
-        <circle cx={length / 2} cy={width / 2} r={CENTRE_CIRCLE_RADIUS} />
-        <circle className="pitch-spot" cx={length / 2} cy={width / 2} r={0.4} />
-        <LeftEnd width={width} />
-        <g transform={`rotate(180 ${length / 2} ${width / 2})`}>
-          <LeftEnd width={width} />
-        </g>
-      </g>
+      <PitchLines size={size} />
       {children}
     </svg>
+  )
+}
+
+/** All lines of the pitch, in meters from the top left corner. */
+export function PitchLines({ size }: { size: Match['pitch'] }) {
+  const { lengthMeters: length, widthMeters: width } = size
+  return (
+    <g className="pitch-lines">
+      <rect width={length} height={width} />
+      <line x1={length / 2} y1={0} x2={length / 2} y2={width} />
+      <circle cx={length / 2} cy={width / 2} r={CENTRE_CIRCLE_RADIUS} />
+      <circle className="pitch-spot" cx={length / 2} cy={width / 2} r={0.4} />
+      <LeftEnd width={width} />
+      <g transform={`rotate(180 ${length / 2} ${width / 2})`}>
+        <LeftEnd width={width} />
+      </g>
+    </g>
   )
 }
 

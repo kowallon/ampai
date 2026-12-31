@@ -103,6 +103,14 @@ export function findRivalByName(rivals: Rival[], name: string): Rival | undefine
   return rivals.find((rival) => getTeamKey(rival.name) === getTeamKey(name))
 }
 
+/** "Żółci (2)" when another rival already has this name. */
+export function withFreeName(rival: Rival, rivals: Rival[]): Rival {
+  const others = rivals.filter(({ id }) => id !== rival.id)
+  let name = rival.name
+  for (let count = 2; findRivalByName(others, name); count += 1) name = `${rival.name} (${count})`
+  return { ...rival, name }
+}
+
 export function changeRivalMatch(
   rival: Rival,
   id: string,
@@ -134,6 +142,15 @@ export function removeAttacker(setPiece: RivalSetPiece, id: string): RivalSetPie
     attackers: setPiece.attackers.filter((attacker) => attacker.id !== id),
     runs: setPiece.runs.filter(({ attackerId }) => attackerId !== id),
   }
+}
+
+/** Shirt numbers already used for this rival, to be suggested. */
+export function getKnownNumbers({ setPieces }: Pick<Rival, 'setPieces'>): number[] {
+  const numbers = setPieces.flatMap(({ attackers, ending }) => [
+    ...attackers.map(({ number }) => number),
+    ending?.kind === 'shot' ? ending.shot.playerNumber : null,
+  ])
+  return [...new Set(numbers)].filter((number) => number !== null).sort((a, b) => a - b)
 }
 
 /** Newest first. */

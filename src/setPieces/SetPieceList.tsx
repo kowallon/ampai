@@ -1,7 +1,7 @@
 import { RemoveButton } from '../match/RemoveButton'
 import { releaseFocusAfterMouseClick } from '../player/releaseFocus'
 import { sortSetPieces, type Rival, type RivalSetPiece } from './rival'
-import { describeRivalMatch, describeSetPieceTime } from './rivalLabels'
+import { describeRivalMatch, describeSetPiece, getMissingParts } from './rivalLabels'
 
 type SetPieceListProps = {
   rival: Rival
@@ -34,12 +34,13 @@ export function SetPieceList({
           ? 'Nie ma jeszcze żadnego stałego fragmentu.'
           : disabled
             ? 'Najpierw zapisz albo anuluj otwarty wpis.'
-            : 'Kliknij fragment, aby włączyć jego nagranie.'}
+            : 'Kliknij fragment, aby włączyć jego nagranie i zobaczyć mapę.'}
       </p>
       <ul className="event-list">
         {sortSetPieces(rival).map((setPiece) => {
           const match = rival.matches.find(({ id }) => id === setPiece.matchId)
-          const description = `${describeSetPieceTime(setPiece)}${match ? `, ${describeRivalMatch(match)}` : ''}`
+          const description = `${describeSetPiece(setPiece)}${match ? `, ${describeRivalMatch(match)}` : ''}`
+          const missing = getMissingParts(setPiece)
           return (
             <li key={setPiece.id}>
               <button
@@ -51,6 +52,9 @@ export function SetPieceList({
               >
                 {description}
               </button>
+              {missing.length > 0 && (
+                <span className="hint">Do uzupełnienia: {missing.join(', ')}</span>
+              )}
               <button
                 type="button"
                 disabled={disabled}

@@ -55,10 +55,14 @@ export function App() {
       ) : (
         <>
           <p>
-            Analiza meczów ampfutbolu dla trenerów. Mecze są zapisane tylko w tej przeglądarce,
+            Analiza meczów ampfutbolu dla trenerów. Dane są zapisane tylko w tej przeglądarce,
             dlatego po pracy pobierz plik z kopią. Możesz go też wczytać na innym komputerze.
           </p>
-          <MatchList unsavedRef={unsavedRef} onCreate={createAndOpen} />
+          <MatchList
+            unsavedRef={unsavedRef}
+            unsavedRivalRef={unsavedRivalRef}
+            onCreate={createAndOpen}
+          />
           <RivalList unsavedRef={unsavedRivalRef} />
         </>
       )}

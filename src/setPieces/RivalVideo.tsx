@@ -21,7 +21,7 @@ export function RivalVideo({ match, moment, onPlayer }: RivalVideoProps) {
   const { video } = match
 
   return (
-    <div>
+    <div className="team-video">
       <p className="team-moment">
         <strong>{describeRivalMatch(match)}</strong>
       </p>

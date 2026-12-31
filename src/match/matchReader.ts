@@ -10,7 +10,6 @@ import {
   type Half,
   type Match,
   type MatchEvent,
-  type PitchPosition,
   type Player,
   type Position,
   type SetPiece,
@@ -29,78 +28,28 @@ import {
   SHOT_RESULT_LABELS,
   TEAM_LABELS,
 } from './matchLabels'
+import {
+  constant,
+  date,
+  flag,
+  id,
+  keyOf,
+  list,
+  nullable,
+  number,
+  object,
+  pitchSize,
+  place,
+  positive,
+  source,
+  text,
+  variant,
+  video,
+  type Reader,
+} from './readers'
 
-/**
- * Checks data from a file, which could have been damaged or changed by hand.
- * Returns the same data with a known type, or throws when something is missing or wrong.
- */
-type Reader<Value> = (value: unknown) => Value
-
-function check<Value>(isCorrect: (value: unknown) => value is Value): Reader<Value> {
-  return (value) => {
-    if (!isCorrect(value)) throw new TypeError('Unexpected value in the match file')
-    return value
-  }
-}
-
-const text = check((value) => typeof value === 'string')
-const flag = check((value) => typeof value === 'boolean')
-const number = check((value): value is number => Number.isFinite(value))
-const positive = check((value): value is number => Number.isFinite(value) && Number(value) > 0)
-
-function matching(pattern: RegExp): Reader<string> {
-  return check((value): value is string => typeof value === 'string' && pattern.test(value))
-}
-
-function constant<const Value>(expected: Value): Reader<Value> {
-  return check((value): value is Value => value === expected)
-}
-
-/** One of the keys. TypeScript requires all of them, so a new option cannot be forgotten here. */
-function keyOf<Key extends string>(options: Record<Key, unknown>): Reader<Key> {
-  return check(
-    (value): value is Key => typeof value === 'string' && Object.hasOwn(options, value),
-  )
-}
-
-function nullable<Value>(read: Reader<Value>): Reader<Value | null> {
-  return (value) => (value === null ? null : read(value))
-}
-
-function list<Item>(read: Reader<Item>): Reader<Item[]> {
-  return (value) => check((items): items is unknown[] => Array.isArray(items))(value).map(read)
-}
-
-const record = check(
-  (value): value is Record<string, unknown> => typeof value === 'object' && value !== null,
-)
-
-/** Fields that the app does not know are left out. */
-function object<Value extends object>(fields: {
-  [Key in keyof Value]-?: Reader<Value[Key]>
-}): Reader<Value> {
-  return (value) => {
-    const source = record(value)
-    const entries = Object.entries<Reader<unknown>>(fields)
-    return Object.fromEntries(entries.map(([key, read]) => [key, read(source[key])])) as Value
-  }
-}
-
-/** Chooses the reader by one field, e.g. by the type of an event. */
-function variant<Tag extends string, Value extends Record<Tag, string>>(
-  tag: Tag,
-  readers: Record<Value[Tag], Reader<Value>>,
-): Reader<Value> {
-  const readTag = keyOf<Value[Tag]>(readers)
-  return (value) => readers[readTag(record(value)[tag])](value)
-}
-
-// The id is also a part of the address of the screen.
-const id = matching(/^[\w-]+$/)
 const side = keyOf<TeamSide>(TEAM_LABELS)
-const place = object<PitchPosition>({ x: number, y: number })
 const playerNumber = nullable(number)
-const source = keyOf<'human' | 'ai'>({ human: true, ai: true })
 
 const team = object<Team>({
   name: text,
@@ -242,19 +191,14 @@ const attack = object<Attack>({
 export const readMatch: Reader<Match> = object<Match>({
   formatVersion: constant(MATCH_FORMAT_VERSION),
   id,
-  video: nullable(
-    object<NonNullable<Match['video']>>({
-      videoId: matching(/^[\w-]{11}$/),
-      startSeconds: number,
-    }),
-  ),
-  date: matching(/^\d{4}-\d{2}-\d{2}$/),
+  video: nullable(video),
+  date,
   competition: text,
   teams: object<Match['teams']>({ home: team, away: team }),
   ownTeam: side,
   score: object<Match['score']>({ home: nullable(number), away: nullable(number) }),
   halfMinutes: positive,
-  pitch: object<Match['pitch']>({ lengthMeters: positive, widthMeters: positive }),
+  pitch: pitchSize,
   halves,
   breaks: list(gameBreak),
   events: list(event),

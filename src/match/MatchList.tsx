@@ -1,20 +1,23 @@
 import { useEffect, useState } from 'react'
 import { BackupControls } from './BackupControls'
 import { forgetBackup } from './backupStore'
-import { ImportMatch } from './ImportMatch'
 import type { Match } from './match'
-import { matchAddress, parseAddress, reportAddress } from './matchAddress'
+import { matchAddress, parseAddress } from './matchAddress'
 import { describeContents, formatDate, formatMatchTitle } from './matchLabels'
 import { deleteMatch, listMatches } from './matchStore'
 import { TeamList } from '../team/TeamList'
+import { ImportFile } from '../ImportFile'
+import type { UnsavedRivalRef } from '../setPieces/useRivals'
 import type { UnsavedMatchRef } from './useSavedMatch'
 
 type MatchListProps = {
   unsavedRef: UnsavedMatchRef
+  /** A file may also hold a rival. */
+  unsavedRivalRef: UnsavedRivalRef
   onCreate: () => void
 }
 
-export function MatchList({ unsavedRef, onCreate }: MatchListProps) {
+export function MatchList({ unsavedRef, unsavedRivalRef, onCreate }: MatchListProps) {
   const [matches, setMatches] = useState<Match[] | null>(null)
   const [idToConfirm, setIdToConfirm] = useState<string | null>(null)
   const [problem, setProblem] = useState<string | null>(null)
@@ -58,11 +61,12 @@ export function MatchList({ unsavedRef, onCreate }: MatchListProps) {
             Nowy mecz
           </button>
         </div>
-        <ImportMatch
+        <ImportFile
           unsavedRef={unsavedRef}
-          onImported={(id) => {
-            // Reading the file takes a moment, and the coach may have opened another match.
-            if (!parseAddress(location.hash)) location.hash = reportAddress(id)
+          unsavedRivalRef={unsavedRivalRef}
+          onImported={(address) => {
+            // Reading the file takes a moment, and the coach may have opened something else.
+            if (!parseAddress(location.hash)) location.hash = address
           }}
         />
 

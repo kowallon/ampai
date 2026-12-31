@@ -3,7 +3,7 @@ import type { Parsed } from './matchFields'
 
 type InputProps = Pick<
   ComponentProps<'input'>,
-  'type' | 'inputMode' | 'placeholder' | 'max' | 'className'
+  'type' | 'inputMode' | 'placeholder' | 'max' | 'className' | 'autoFocus'
 > & {
   /** Shown by the browser while typing; any other text can still be typed. */
   suggestions?: string[]

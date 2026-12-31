@@ -11,6 +11,8 @@ import { sampleRival, sampleRivalMatch } from './sampleRival'
 
 beforeEach(() => {
   installFakeYouTube()
+  // The half of the pitch is drawn with 10 pixels for a meter.
+  vi.spyOn(Element.prototype, 'getBoundingClientRect').mockReturnValue(new DOMRect(0, 0, 400, 300))
   history.replaceState(null, '', '/')
 })
 
@@ -23,6 +25,11 @@ const button = (name: string | RegExp) => screen.getByRole('button', { name })
 const click = (name: string | RegExp) => fireEvent.click(button(name))
 const type = (label: string | RegExp, value: string) =>
   fireEvent.change(screen.getByLabelText(label), { target: { value } })
+/** The two parts without which a set piece cannot be saved. */
+function fillRequired() {
+  click('Rożny')
+  fireEvent.click(screen.getByRole('img', { name: /^Połowa boiska/ }), { clientX: 0, clientY: 0 })
+}
 const region = (name: string | RegExp) => within(screen.getByRole('region', { name }))
 const setPieces = () =>
   region(/^Stałe fragmenty/)
@@ -149,9 +156,10 @@ test('F zatrzymuje film i zapisuje jego czas we fragmencie otwartego meczu', asy
 
   expect(player.state).toBe(2)
   expect(screen.getByLabelText(/Czas na nagraniu/)).toHaveValue('16:41')
+  fillRequired()
   click('Zapisz')
   expect(player.state).toBe(1)
-  expect(setPieces()).toEqual(['16:41, Niebiescy, 01.11.2026'])
+  expect(setPieces()).toEqual(['16:41, Rożny, Niebiescy, 01.11.2026'])
   await screen.findByText('Zapisano')
   expect((await loadRival('rywal-1'))?.setPieces).toMatchObject([
     { matchId: 'nowy', seconds: 1001, source: 'human', approved: true },
@@ -184,7 +192,7 @@ test('gdy film się jeszcze ładuje, liczy się ostatnio kliknięty fragment', a
   await openRival()
   await act(async () => click('16:41, Czerwoni, 01.10.2026'))
   await act(async () => click('5:00, Niebiescy, 01.11.2026'))
-  await act(async () => click('15:00, Niebiescy, 01.11.2026'))
+  await act(async () => click('15:00, Rożny, strzał: gol, Niebiescy, 01.11.2026'))
   const player = FakePlayer.last
   expect(player.options.videoId).toBe('film_nowy_1')
   player.ready()
@@ -201,17 +209,19 @@ test('w meczu bez linku czas wpisuje się ręcznie albo pomija', async () => {
   expect(screen.getByRole('note')).toHaveTextContent(/nie ma linku/)
 
   click(/Dodaj stały fragment/)
+  fillRequired()
   click('Zapisz')
   click(/Dodaj stały fragment/)
+  fillRequired()
   type(/Czas na nagraniu/, '16:4')
   click('Zapisz')
-  expect(screen.getByRole('alert')).toHaveTextContent(/Wpisz czas/)
+  expect(screen.getByText(/Wpisz czas.*Fragmentu jeszcze nie zapisano/)).toBeInTheDocument()
   type(/Czas na nagraniu/, '16:41')
   click('Zapisz')
 
   expect(setPieces()).toEqual([
-    '16:41, Przeciwnik nieuzupełniony, 01.11.2026',
-    'bez czasu, Przeciwnik nieuzupełniony, 01.11.2026',
+    '16:41, Rożny, Przeciwnik nieuzupełniony, 01.11.2026',
+    'bez czasu, Rożny, Przeciwnik nieuzupełniony, 01.11.2026',
   ])
 })
 
@@ -219,12 +229,17 @@ test('poprawienie czasu zmienia tylko ten fragment', async () => {
   await openRival()
   click('Popraw: 16:41, Czerwoni, 01.10.2026')
   expect(button('5:00, Niebiescy, 01.11.2026')).toBeDisabled()
+  fillRequired()
   type(/Czas na nagraniu/, '10:00')
   click('Zapisz')
   await screen.findByText('Zapisano')
 
   const [first, second, third] = sampleRival().setPieces
-  expect((await loadRival('rywal-1'))?.setPieces).toEqual([first, { ...second, seconds: 600 }, third])
+  expect((await loadRival('rywal-1'))?.setPieces).toEqual([
+    first,
+    { ...second, seconds: 600, kind: 'corner', ball: { x: 100, y: 0 } },
+    third,
+  ])
 })
 
 test('błędny link i usunięty film dają komunikat, a fragmenty zostają', async () => {

@@ -1,4 +1,4 @@
-import { openDB, type DBSchema, type IDBPDatabase } from 'idb'
+import { createRecordDatabase } from '../recordDatabase'
 import { createMatch, type Match } from './match'
 import { upgradeMatch, type SavedMatch } from './matchUpgrade'
 
@@ -7,25 +7,19 @@ import { upgradeMatch, type SavedMatch } from './matchUpgrade'
  * It is a separate database, because a new version of the main one would stop saving in a tab
  * that still has the previous version of the app open.
  */
-const DATABASE_NAME = 'ampai-backups'
+const backups = createRecordDatabase<SavedMatch>('ampai-backups', 'backups')
 
-interface BackupSchema extends DBSchema {
-  backups: { key: string; value: SavedMatch }
-}
-
-export async function rememberBackup(match: Match): Promise<void> {
-  await withDatabase((database) => database.put('backups', match))
+export function rememberBackup(match: Match): Promise<void> {
+  return backups.save(match)
 }
 
 export async function loadBackup(id: string): Promise<Match | null> {
-  const saved = await withDatabase((database) => database.get('backups', id))
+  const saved = await backups.load(id)
   // Upgraded like the match itself, so a new version of the app is not a change made by the coach.
   return saved ? upgradeMatch(saved) : null
 }
 
-export function forgetBackup(id: string): Promise<void> {
-  return withDatabase((database) => database.delete('backups', id))
-}
+export const forgetBackup = backups.remove
 
 /** A new match in which nothing has been filled in is not worth a reminder. */
 export function needsBackup(match: Match, backup: Match | null): boolean {
@@ -43,19 +37,4 @@ export function isSameData(a: unknown, b: unknown): boolean {
     entries.length === other.size &&
     entries.every(([key, value]) => other.has(key) && isSameData(value, other.get(key)))
   )
-}
-
-async function withDatabase<Result>(
-  run: (database: IDBPDatabase<BackupSchema>) => Promise<Result>,
-): Promise<Result> {
-  const database = await openDB<BackupSchema>(DATABASE_NAME, 1, {
-    upgrade: (created) => {
-      created.createObjectStore('backups', { keyPath: 'id' })
-    },
-  })
-  try {
-    return await run(database)
-  } finally {
-    database.close()
-  }
 }

@@ -4,7 +4,7 @@ import type { Match, PitchPosition, Shot } from '../match/match'
 import { MARGIN, PitchLines, ShotLine, type Point } from '../match/PitchDrawing'
 import { toOptions } from '../match/matchLabels'
 import { getAimPosition } from '../match/shotAim'
-import { ShotMarker } from '../match/ShotMap'
+import { ShotMarker } from '../match/ShotMarker'
 import { toHalfPosition, toMapPoint } from './halfPitch'
 import type { Pass, RivalSetPiece } from './rival'
 import { describeMap, PASS_LABELS, RIVAL_SHOT_LABELS, ROLE_LABELS, RUN_LABEL } from './rivalLabels'
@@ -25,6 +25,8 @@ type SetPieceMapProps = {
   shot: DrawnRivalShot | null
   /** Ids of players marked for a correction or a run. */
   markedIds?: (string | null | undefined)[]
+  /** Marks the map in red, after a try to save without a required place. */
+  missing?: boolean
   onPick?: (position: PitchPosition) => void
   /** The beginning of the text read out instead of the map. */
   title?: string
@@ -36,6 +38,7 @@ export function SetPieceMap({
   size,
   shot,
   markedIds = [],
+  missing,
   onPick,
   title,
 }: SetPieceMapProps) {
@@ -72,7 +75,12 @@ export function SetPieceMap({
   }
 
   return (
-    <HalfPitch size={size} label={describeMap(setPiece, shot, title)} onClick={onPick && pick}>
+    <HalfPitch
+      size={size}
+      label={describeMap(setPiece, shot, title)}
+      missing={missing}
+      onClick={onPick && pick}
+    >
       {shot && shotPoint && shot.aim !== null && (
         <ShotLine from={shotPoint} to={toPoint(getAimPosition(shot.aim, size))} />
       )}
@@ -116,19 +124,21 @@ export function SetPieceMap({
 type HalfPitchProps = {
   size: Match['pitch']
   label: string
+  /** Marks the map in red, after a try to save without a required place. */
+  missing?: boolean
   onClick?: (event: MouseEvent<SVGSVGElement>) => void
   /** In meters from the top left corner of the map. */
   children: ReactNode
 }
 
 /** An empty attacked half with its goal at the top. */
-export function HalfPitch({ size, label, onClick, children }: HalfPitchProps) {
+export function HalfPitch({ size, label, missing = false, onClick, children }: HalfPitchProps) {
   const { lengthMeters, widthMeters } = size
   const width = widthMeters + 2 * MARGIN
   const height = lengthMeters / 2 + MARGIN
   return (
     <svg
-      className={onClick ? 'pitch pitch-active' : 'pitch'}
+      className={`pitch${onClick ? ' pitch-active' : ''}${missing ? ' pitch-missing' : ''}`}
       viewBox={`${-MARGIN} ${-MARGIN} ${width} ${height + BOTTOM_MARGIN}`}
       role="img"
       aria-label={label}

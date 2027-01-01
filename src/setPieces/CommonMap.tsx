@@ -1,6 +1,7 @@
 import { StepShape } from '../match/AttackDrawing'
 import type { Match, PitchPosition } from '../match/match'
-import { RESULTS, SHOT_MARKER_RADIUS, ShotMarker } from '../match/ShotMap'
+import { RESULTS } from '../match/ShotMap'
+import { SHOT_MARKER_RADIUS, ShotMarker } from '../match/ShotMarker'
 import { toMapPoint } from './halfPitch'
 import type { RivalSetPiece } from './rival'
 import { describeCommonMap } from './rivalLabels'

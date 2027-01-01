@@ -1,12 +1,14 @@
 import type { ReactNode } from 'react'
-import type { Match, Shot } from './match'
-import { SHOT_RESULT_LABELS } from './matchLabels'
-import { Arrow, PitchDrawing, ShotLine } from './PitchDrawing'
+import { AssistPath } from './AssistPath'
+import { StepShape } from './AttackDrawing'
+import type { Match, PitchPosition, Shot } from './match'
+import { ATTACK_STEP_LABELS, SHOT_RESULT_LABELS } from './matchLabels'
+import { PitchDrawing, ShotLine } from './PitchDrawing'
 import { toMeters } from './pitchPosition'
 import { PitchZones, ZONES_MARGIN } from './PitchZones'
 import { getAimPosition } from './shotAim'
+import { SHOT_MARKER_RADIUS, ShotMarker } from './ShotMarker'
 
-export const SHOT_MARKER_RADIUS = 1.1
 /** From the least to the most important, so goals are drawn on top. */
 export const RESULTS: Shot['result'][] = ['missed', 'blocked', 'saved', 'own-goal', 'goal']
 
@@ -15,6 +17,8 @@ export type MapShot = {
   /** Different for every shot on the map, also when they come from many matches. */
   key: string
   shot: Shot
+  /** Where the ball was led from after the assist; empty when there was no dribble. */
+  carry: PitchPosition[]
   /** Shown after pointing at the shot. */
   title: string
 }
@@ -53,6 +57,7 @@ export function ShotMap<Item extends MapShot>({
     result,
     shots: shots.filter(({ shot }) => shot.result === result),
   })).filter((group) => group.shots.length > 0)
+  const hasCarry = withLines.some(({ carry }) => carry.length > 0)
   const summary = groups
     .toReversed()
     .map((group) => `${SHOT_RESULT_LABELS[group.result]}: ${group.shots.length}`)
@@ -79,8 +84,8 @@ export function ShotMap<Item extends MapShot>({
             ),
         )}
         {/* Arrows are below all markers, so they never hide a shot. */}
-        {withLines.map(({ key, shot }) => (
-          <AssistArrow key={key} size={size} shot={shot} />
+        {withLines.map(({ key, shot, carry }) => (
+          <Assist key={key} size={size} shot={shot} carry={carry} />
         ))}
         {groups.flatMap((group) =>
           group.shots.map((item) => {
@@ -117,37 +122,41 @@ export function ShotMap<Item extends MapShot>({
               {SHOT_RESULT_LABELS[group.result]}: {group.shots.length}
             </li>
           ))}
+          {hasCarry && (
+            <li>
+              <svg className="legend-marker legend-step" viewBox="0 -2 8 4" aria-hidden="true">
+                <StepShape
+                  kind="dribble"
+                  from={{ x: 0.5, y: 0 }}
+                  to={{ x: 7.5, y: 0 }}
+                  center={{ x: 4, y: 0 }}
+                  gap={0}
+                />
+              </svg>
+              {ATTACK_STEP_LABELS.dribble}
+            </li>
+          )}
         </ul>
       )}
     </figure>
   )
 }
 
-function AssistArrow({ size, shot }: { size: Match['pitch']; shot: Shot }) {
+type AssistProps = Pick<MapShot, 'shot' | 'carry'> & { size: Match['pitch'] }
+
+function Assist({ size, shot, carry }: AssistProps) {
   if (shot.result !== 'goal' || shot.assist?.kind !== 'pass') return null
   const from = toMeters(shot.assist.position, size)
   return (
     <>
-      <Arrow from={from} to={toMeters(shot.position, size)} markerRadius={SHOT_MARKER_RADIUS} />
+      <AssistPath
+        size={size}
+        from={shot.assist.position}
+        carry={carry}
+        shot={shot.position}
+        markerRadius={SHOT_MARKER_RADIUS}
+      />
       <circle className="pitch-assist" cx={from.x} cy={from.y} r={0.6} />
     </>
   )
-}
-
-/** Every result has its own shape, so the map is readable in black and white too. */
-export function ShotMarker({ result }: { result: Shot['result'] }) {
-  const r = SHOT_MARKER_RADIUS
-  const className = `shot-${result}`
-  switch (result) {
-    case 'goal':
-      return <circle className={className} r={r} />
-    case 'own-goal':
-      return <path className={className} d={`M 0 ${-r * 1.3} L ${r * 1.3} 0 L 0 ${r * 1.3} L ${-r * 1.3} 0 Z`} />
-    case 'saved':
-      return <circle className={className} r={r * 0.85} />
-    case 'blocked':
-      return <rect className={className} x={-r * 0.8} y={-r * 0.8} width={r * 1.6} height={r * 1.6} />
-    case 'missed':
-      return <path className={className} d={`M ${-r * 0.8} ${-r * 0.8} L ${r * 0.8} ${r * 0.8} M ${-r * 0.8} ${r * 0.8} L ${r * 0.8} ${-r * 0.8}`} />
-  }
 }

@@ -7,6 +7,8 @@ type InputProps = Pick<
 > & {
   /** Shown by the browser while typing; any other text can still be typed. */
   suggestions?: string[]
+  /** Adds an asterisk. The browser does not check it, because it would show its own messages. */
+  required?: boolean
 }
 
 type FieldProps<Value> = InputProps & {
@@ -41,6 +43,8 @@ type TextFieldProps = InputProps & {
   label: string
   text: string
   error: string | null
+  /** Marks the field in red without a message, when the form itself says what is missing. */
+  missing?: boolean
   onText: (text: string) => void
 }
 
@@ -51,13 +55,17 @@ export function TextField({
   error,
   onText,
   suggestions = [],
+  required = false,
+  missing = false,
   ...input
 }: TextFieldProps) {
   const id = useId()
 
   return (
     <div className="field">
-      <label htmlFor={id}>{label}</label>
+      <label htmlFor={id} className={required ? 'required' : undefined}>
+        {label}
+      </label>
       <input
         {...input}
         id={id}
@@ -65,7 +73,8 @@ export function TextField({
         onChange={(event) => onText(event.target.value)}
         autoComplete="off"
         list={suggestions.length > 0 ? `${id}-suggestions` : undefined}
-        aria-invalid={error !== null}
+        aria-required={required}
+        aria-invalid={missing || error !== null}
         aria-describedby={error === null ? undefined : `${id}-error`}
       />
       {suggestions.length > 0 && (

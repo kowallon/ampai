@@ -130,6 +130,23 @@ export function getShotOptions(match: Match, draft: AttackDraft): Shot[] {
   return possible.filter((shot, index) => index < SHOWN_SHOTS || shot.id === draft.shotId)
 }
 
+export type MissingAttackPart = 'start' | 'team' | 'shot' | 'end'
+
+/** Most answers can wait, but without the team nobody knows which way the drawn attack went. */
+export function isTeamRequired({ startPosition, endKind, shotId }: AttackDraft): boolean {
+  return startPosition !== null || (endKind === 'shot' && shotId !== null)
+}
+
+/** Required parts that are still empty. An incorrect time has its own message. */
+export function findMissingAttackParts(draft: AttackDraft): MissingAttackPart[] {
+  const missing: MissingAttackPart[] = []
+  if (draft.startText.trim() === '') missing.push('start')
+  if (!draft.team && isTeamRequired(draft)) missing.push('team')
+  if (draft.endKind === 'shot' && !draft.shotId) missing.push('shot')
+  if (draft.endKind === 'no-shot' && draft.endText.trim() === '') missing.push('end')
+  return missing
+}
+
 /** Turns the draft into an attack, or returns a message for the coach. */
 export function createAttack(match: Match, draft: AttackDraft, newId: string): Parsed<Attack> {
   const { original, team, startKind, startPosition, attackType, steps, note } = draft

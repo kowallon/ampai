@@ -227,6 +227,21 @@ legend {
   box-shadow: 0 0 0 1px var(--error);
 }
 
+/* Drawn here, so the asterisk does not become a part of the name of the field. */
+.required::after {
+  content: ' *';
+  color: var(--error);
+}
+
+.choices-missing > :first-child {
+  color: var(--error);
+}
+
+.choices-missing .toggles button {
+  border-color: var(--error);
+  box-shadow: 0 0 0 1px var(--error);
+}
+
 .match-form,
 .match-form fieldset {
   display: grid;
@@ -449,6 +464,11 @@ legend {
 
 .pitch-active {
   cursor: crosshair;
+}
+
+/* An outline takes no space, so the pitch does not move under the mouse. */
+.pitch-missing {
+  outline: 3px solid var(--error);
 }
 
 .pitch-grass {

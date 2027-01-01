@@ -3,6 +3,7 @@ import { StrictMode } from 'react'
 import { afterEach, beforeEach, expect, test, vi } from 'vitest'
 import { App } from '../App'
 import { FakePlayer, installFakeYouTube, removeFakeYouTube } from '../player/fakeYouTube'
+import { findMissingAttackParts, startAttackOfShot } from './attackDraft'
 import { createMatch, type Attack, type Match, type Shot } from './match'
 import { loadMatch, saveMatch } from './matchStore'
 
@@ -343,4 +344,22 @@ test('opis przy kroku nadąża za poprawkami, a kliknięcie w narysowany krok za
   ])
   click(attackForm(), /^Usuń krok: 1/)
   expect(titles()).toEqual(['1. Podanie po ziemi, zawodnik nieuzupełniony'])
+})
+
+test('puste pole czasu i strzału jest oznaczane dopiero po próbie zapisu', () => {
+  const draft = { ...startAttackOfShot({ id: 's', team: 'home' } as Shot), shotId: null }
+  expect(findMissingAttackParts(draft)).toEqual(['start', 'shot'])
+  expect(findMissingAttackParts({ ...draft, endKind: 'no-shot' })).toEqual(['start', 'end'])
+  expect(
+    findMissingAttackParts({ ...draft, startText: '1:00', endKind: 'running', team: null }),
+  ).toEqual([])
+  expect(
+    findMissingAttackParts({
+      ...draft,
+      startText: '1:00',
+      endKind: 'running',
+      team: null,
+      startPosition: { x: 1, y: 1 },
+    }),
+  ).toEqual(['team'])
 })

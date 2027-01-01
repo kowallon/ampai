@@ -103,3 +103,24 @@ test('strzałka biegnie od podania i kończy się przy znaczniku strzału', () =
   expect(container.querySelector('.pitch-arrow')).not.toBeInTheDocument()
   expect(container.querySelector('.pitch-assist')).toBeInTheDocument()
 })
+
+test('po prowadzeniu piłki strzałka podania kończy się tam, gdzie podanie dotarło', () => {
+  const { container } = render(
+    <Pitch
+      match={matchWithTeams()}
+      half={1}
+      position={{ x: 50, y: 75 }}
+      assist={{ x: 10, y: 25 }}
+      carry={[{ x: 50, y: 25 }]}
+      onPick={null}
+    />,
+  )
+  // 24 m to the right, and then 20 m down to the mark of the shot.
+  const arrow = container.querySelector('.pitch-arrow')
+  expect(arrow).toHaveAttribute('transform', 'translate(6 10) rotate(0)')
+  expect(arrow?.querySelector('path')?.getAttribute('d')).toMatch(/^M 24 0 /)
+  const dribbles = container.querySelectorAll('[data-kind="dribble"] > g')
+  expect(dribbles).toHaveLength(1)
+  expect(dribbles[0]).toHaveAttribute('transform', 'translate(30 10) rotate(90)')
+  expect(dribbles[0]?.querySelector('.attack-head')?.getAttribute('transform')).toMatch(/^translate\(19 /)
+})

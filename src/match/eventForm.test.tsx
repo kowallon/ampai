@@ -333,3 +333,32 @@ test('cel można usunąć, a zablokowany strzał o niego nie pyta', async () => 
   expect(goalDrawing()).not.toBeInTheDocument()
   expect(form().queryByRole('group', { name: HAND })).not.toBeInTheDocument()
 })
+
+test('próba zapisu zaznacza na czerwono tylko puste pola wymagane', async () => {
+  await open()
+  press('s')
+  const isMarked = (group: string) =>
+    form().getByRole('group', { name: group }).closest('.choices-missing') !== null
+  const isPitchMarked = () =>
+    screen.getByRole('img', { name: /połowa/ }).classList.contains('pitch-missing')
+  choose('Wynik', 'Obroniony')
+  expect(isMarked('Kto strzela?')).toBe(false)
+  expect(isPitchMarked()).toBe(false)
+
+  save()
+  expect(isMarked('Kto strzela?')).toBe(true)
+  expect(isMarked('Wynik')).toBe(false)
+  expect(isMarked(HAND)).toBe(false)
+  expect(isPitchMarked()).toBe(true)
+
+  choose('Kto strzela?', 'Gospodarze')
+  clickPitch(90, 20)
+  expect(isMarked('Kto strzela?')).toBe(false)
+  expect(isMarked('Zawodnik')).toBe(true)
+  expect(isPitchMarked()).toBe(false)
+
+  // The next event starts without old marks.
+  press('Escape')
+  press('s')
+  expect(isMarked('Kto strzela?')).toBe(false)
+})

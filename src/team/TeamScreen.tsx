@@ -1,4 +1,5 @@
 import { useRef, useState } from 'react'
+import { getAssistCarry } from '../match/assistHints'
 import { AttackLegend } from '../match/AttackDrawing'
 import { findShotOfAttack, matchesAttackFilter, type AttackFilter } from '../match/attacks'
 import { Choices } from '../match/Choices'
@@ -222,6 +223,7 @@ function TeamShots({
         size={size}
         shots={visible.map((item) => ({
           ...item,
+          carry: getAssistCarry(item.match, item.shot),
           title: `${describeMoment(item.match, item.shot.seconds)} · ${describeAction(item.match, item.shot)}`,
         }))}
         showsAll={!shown && !conditions}

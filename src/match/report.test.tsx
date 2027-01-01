@@ -463,3 +463,30 @@ test('kluczowe akcje nie zmieniają tabel raportu', async () => {
   await openExpanded({ attacks })
   expect(tables()).toEqual(before)
 })
+
+test('mapa strzałów pokazuje prowadzenie między asystą a golem', async () => {
+  await openExpanded({
+    attacks: [
+      {
+        id: 'akcja',
+        startSeconds: 590,
+        end: { kind: 'shot', shotId: 'gol' },
+        team: 'home',
+        startKind: 'recovery',
+        startPosition: { x: 60, y: 70 },
+        attackType: null,
+        steps: [
+          { kind: 'ground-pass', to: { x: 70, y: 50 }, playerNumber: 10 },
+          { kind: 'dribble', to: { x: 89, y: 21 }, playerNumber: 7 },
+        ],
+        note: '',
+        source: 'human',
+        approved: true,
+      },
+    ],
+  })
+  const map = screen.getByRole('img', { name: /^Mapa strzałów, Czerwoni/ })
+  expect(map.querySelectorAll('.pitch-arrow')).toHaveLength(1)
+  expect(map.querySelectorAll('[data-kind="dribble"]')).toHaveLength(1)
+  expect(region('Mapa strzałów').getByText('Prowadzenie piłki')).toBeInTheDocument()
+})

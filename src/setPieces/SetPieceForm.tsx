@@ -25,6 +25,7 @@ import {
 import {
   changeShot,
   clickMap,
+  findMissingParts,
   finishDraft,
   getChosenPlayer,
   getDrawnSavedShot,
@@ -41,6 +42,7 @@ import {
   startDraft,
   startMoving,
   undoArrow,
+  type MissingSetPiecePart,
   type SetPieceDraft,
   type Tool,
 } from './setPieceDraft'
@@ -127,6 +129,7 @@ export function SetPieceForm({
         <>
           <DraftFields
             draft={draft}
+            missing={triedToSave ? findMissingParts(draft) : []}
             size={match.pitch}
             knownNumbers={knownNumbers}
             player={player}
@@ -177,17 +180,27 @@ function SavedMap({ setPiece, size }: { setPiece: RivalSetPiece; size: Match['pi
 
 type DraftFieldsProps = {
   draft: SetPieceDraft
+  /** The required parts to mark in red; empty until the first try to save. */
+  missing: MissingSetPiecePart[]
   size: Match['pitch']
   knownNumbers: number[]
   player: PlayerCommands | null
   onDraft: (draft: SetPieceDraft) => void
 }
 
-function DraftFields({ draft, size, knownNumbers, player, onDraft }: DraftFieldsProps) {
+function DraftFields({
+  draft,
+  missing,
+  size,
+  knownNumbers,
+  player,
+  onDraft,
+}: DraftFieldsProps) {
   const noteId = useId()
   const { setPiece, tool, endingKind, chosen, runnerId } = draft
   const change = (changes: Partial<RivalSetPiece>) =>
     onDraft({ ...draft, setPiece: { ...setPiece, ...changes } })
+  const isPlaceMissing = missing.includes('ball') || missing.includes('shot-position')
   const tools: [Tool, string][] = [
     ...toOptions(TOOL_LABELS),
     ...(endingKind === 'shot' ? [['shot', 'Miejsce strzału'] as [Tool, string]] : []),
@@ -199,15 +212,21 @@ function DraftFields({ draft, size, knownNumbers, player, onDraft }: DraftFields
         label="Rodzaj"
         options={toOptions(KIND_LABELS)}
         chosen={setPiece.kind}
+        required
+        missing={missing.includes('kind')}
         onChoose={(kind) => change({ kind })}
       />
       <div>
+        <div className={isPlaceMissing ? 'required error' : 'required'}>
+          {endingKind === 'shot' ? 'Mapa: miejsce piłki i strzału' : 'Mapa: miejsce piłki'}
+        </div>
         <p role="status">{describeClick(draft)}</p>
         <SetPieceMap
           setPiece={setPiece}
           size={size}
           shot={getDrawnShot(draft)}
           markedIds={[chosen?.id, runnerId]}
+          missing={isPlaceMissing}
           onPick={(place) => onDraft(clickMap(draft, place, size, crypto.randomUUID()))}
         />
         {draft.problem && (
@@ -231,7 +250,12 @@ function DraftFields({ draft, size, knownNumbers, player, onDraft }: DraftFields
         onChoose={(kind) => onDraft(setEnding(draft, kind))}
       />
       {endingKind === 'shot' && (
-        <ShotFields draft={draft} knownNumbers={knownNumbers} onDraft={onDraft} />
+        <ShotFields
+          draft={draft}
+          isResultMissing={missing.includes('shot-result')}
+          knownNumbers={knownNumbers}
+          onDraft={onDraft}
+        />
       )}
       <div className="fields">
         <Choices
@@ -378,7 +402,12 @@ function PassFields({ draft, onDraft }: PartProps) {
   )
 }
 
-function ShotFields({ draft, knownNumbers, onDraft }: PartProps & { knownNumbers: number[] }) {
+function ShotFields({
+  draft,
+  isResultMissing,
+  knownNumbers,
+  onDraft,
+}: PartProps & { isResultMissing: boolean; knownNumbers: number[] }) {
   const { shot } = draft
   const number = parseOptionalNumber(shot.numberText)
   return (
@@ -388,6 +417,8 @@ function ShotFields({ draft, knownNumbers, onDraft }: PartProps & { knownNumbers
         label="Wynik"
         options={toOptions(RIVAL_SHOT_LABELS)}
         chosen={shot.result}
+        required
+        missing={isResultMissing}
         onChoose={(result) => onDraft(changeShot(draft, { result }))}
       />
       {shot.result !== 'own-goal' && (

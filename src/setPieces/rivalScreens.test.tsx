@@ -288,3 +288,16 @@ test('nowy mecz od razu się otwiera, a zmiana daty nie przełącza na inny', as
     pitch: { lengthMeters: 60, widthMeters: 40 },
   })
 })
+
+test('próba dodania drużyny bez nazwy oznacza pole na czerwono', async () => {
+  await openHome()
+  type('Drużyna do analizy', ' ')
+  const field = screen.getByLabelText('Drużyna do analizy')
+  expect(field).toBeRequired()
+  expect(field).toHaveAttribute('aria-invalid', 'false')
+  click('Dodaj drużynę')
+  expect(field).toHaveAttribute('aria-invalid', 'true')
+  expect(screen.getByRole('alert')).toHaveTextContent('Wpisz nazwę drużyny.')
+  type('Drużyna do analizy', 'Zieloni')
+  expect(field).toHaveAttribute('aria-invalid', 'false')
+})

@@ -200,6 +200,7 @@ function RivalWorkspace({ rival, unsavedRef, onChange }: RivalWorkspaceProps) {
       <form className="card" onSubmit={(event) => event.preventDefault()}>
         <Field
           label="Nazwa analizowanej drużyny"
+          required
           initialText={rival.name}
           parse={parseName}
           onValue={(name) => onChange((current) => ({ ...current, name }))}

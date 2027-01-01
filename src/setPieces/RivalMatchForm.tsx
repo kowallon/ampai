@@ -27,6 +27,7 @@ export function RivalMatchForm({ match, suggestions, onChange }: RivalMatchFormP
       <div className="fields">
         <Field
           label="Data"
+          required
           type="date"
           max="9999-12-31"
           initialText={match.date}
@@ -44,6 +45,7 @@ export function RivalMatchForm({ match, suggestions, onChange }: RivalMatchFormP
       <div className="fields">
         <Field
           label="Długość boiska (m)"
+          required
           inputMode="decimal"
           initialText={formatNumber(pitch.lengthMeters)}
           parse={parseMeters}
@@ -51,6 +53,7 @@ export function RivalMatchForm({ match, suggestions, onChange }: RivalMatchFormP
         />
         <Field
           label="Szerokość boiska (m)"
+          required
           inputMode="decimal"
           initialText={formatNumber(pitch.widthMeters)}
           parse={parseMeters}

@@ -9,7 +9,7 @@ import {
 } from './matchLabels'
 import { ShotLine, type Point } from './PitchDrawing'
 import { toMeters } from './pitchPosition'
-import { SHOT_MARKER_RADIUS, ShotMarker } from './ShotMap'
+import { SHOT_MARKER_RADIUS, ShotMarker } from './ShotMarker'
 
 // All sizes are in meters of the pitch.
 const HEAD_LENGTH = 1.6

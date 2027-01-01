@@ -60,6 +60,28 @@ export type EventDraft = {
   pickTarget: 'event' | 'assist'
 }
 
+/** A required part of an event that the coach has not given yet. */
+export type MissingPart =
+  | 'position'
+  | 'team'
+  | 'kind'
+  | 'player'
+  | 'result'
+  | 'assist'
+  | 'assist-player'
+  | 'assist-position'
+
+const MISSING_LABELS: Record<MissingPart, string> = {
+  position: 'miejsce na boisku',
+  team: 'drużyna',
+  kind: 'rodzaj',
+  player: 'zawodnik',
+  result: 'wynik',
+  assist: 'asysta',
+  'assist-player': 'podający',
+  'assist-position': 'miejsce podania',
+}
+
 /** Starts an event at the current time, or explains why there can be no event at this time. */
 export function startDraft(
   match: Match,
@@ -140,6 +162,20 @@ export function setDraftTeam(draft: EventDraft, team: TeamSide): EventDraft {
   }
 }
 
+/** What must still be filled in, in the order of the message shown to the coach. */
+export function findMissingParts(match: Match, draft: EventDraft): MissingPart[] {
+  const missing: MissingPart[] = []
+  if (!draft.position) missing.push('position')
+  if (!draft.team) missing.push('team')
+  if (draft.type === 'set-piece') {
+    if (!draft.setPieceKind) missing.push('kind')
+  } else if (needsPlayer(draft) && !hasPlayer(match, draft)) {
+    missing.push('player')
+  }
+  if (!getResult(draft)) missing.push('result')
+  return [...missing, ...findMissingAssist(match, draft)]
+}
+
 /** Returns a message saying what is wrong or missing, or null when the event can be saved. */
 export function findDraftProblem(match: Match, draft: EventDraft): string | null {
   if (parseTime(draft.timeText) === null) return 'Popraw czas akcji.'
@@ -151,16 +187,7 @@ export function findDraftProblem(match: Match, draft: EventDraft): string | null
     if (timeProblem) return timeProblem
   }
 
-  const missing: string[] = []
-  if (!draft.position) missing.push('miejsce na boisku')
-  if (!draft.team) missing.push('drużyna')
-  if (draft.type === 'set-piece') {
-    if (!draft.setPieceKind) missing.push('rodzaj')
-  } else if (needsPlayer(draft) && !hasPlayer(match, draft)) {
-    missing.push('zawodnik')
-  }
-  if (!getResult(draft)) missing.push('wynik')
-  missing.push(...findMissingAssist(match, draft))
+  const missing = findMissingParts(match, draft).map((part) => MISSING_LABELS[part])
   return missing.length > 0 ? `Brakuje: ${missing.join(', ')}.` : null
 }
 

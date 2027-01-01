@@ -1,8 +1,8 @@
 import { getAssistKind, getAssistNumbers, getAssistPosition, needsAssist } from './assists'
-import { findShotOfAttack, getLinkedAttack } from './attacks'
+import { findAttackOfShot, findShotOfAttack, getLinkedAttack } from './attacks'
 import { getLastPass, type LastPass } from './attackSteps'
 import { convertAttack } from './eventPlaces'
-import type { Assist, Attack, Match } from './match'
+import type { Assist, Attack, Match, MatchEvent, PitchPosition } from './match'
 import type { EventDraft } from './matchEvents'
 import { toMeters } from './pitchPosition'
 
@@ -20,13 +20,44 @@ export function getAssistHint(match: Match, draft: EventDraft): LastPass | null 
   // The scorer cannot be chosen as the passing player, so such a number would be useless.
   const isPossible = getAssistNumbers(match, draft).some((number) => number === pass.playerNumber)
   const hint = isPossible ? pass : { ...pass, playerNumber: null }
+  return isSameAssist(match, hint, getDraftAssist(match, draft)) ? null : hint
+}
 
+/**
+ * Where the ball was led from between the assist and the goal, as known from the linked attack.
+ * Empty when there was no dribble, or when the drawing shows another pass than the assist.
+ */
+export function getAssistCarry(match: Match, shot: MatchEvent): PitchPosition[] {
+  const attack = findAttackOfShot(match.attacks, shot.id)
+  return attack && shot.type === 'shot' ? getCarry(match, attack, shot.assist) : []
+}
+
+/** The same places as seen on the screen. */
+export function getScreenCarry(match: Match, shot: MatchEvent): PitchPosition[] {
+  const attack = findAttackOfShot(match.attacks, shot.id)
+  if (!attack || getAssistCarry(match, shot).length === 0) return []
+  return getLastPass(convertAttack(match, attack))?.carry ?? []
+}
+
+/** The same for the goal in the form, also as seen on the screen. */
+export function getDraftCarry(match: Match, draft: EventDraft): PitchPosition[] {
+  const attack = needsAssist(draft) ? getLinkedAttack(match, draft) : null
+  return attack ? getCarry(match, convertAttack(match, attack), getDraftAssist(match, draft)) : []
+}
+
+function getCarry(match: Match, attack: Attack, assist: Assist | null): PitchPosition[] {
+  const pass = getLastPass(attack)
+  return pass && isSameAssist(match, pass, assist) ? pass.carry : []
+}
+
+/** The assist as it is filled in now, with its place as seen on the screen. */
+function getDraftAssist(match: Match, draft: EventDraft): Assist | null {
   const kind = getAssistKind(match, draft)
+  if (kind === 'none') return { kind }
   const position = getAssistPosition(match, draft)
+  if (kind !== 'pass' || !position) return null
   const playerNumber = typeof draft.assistPlayer === 'number' ? draft.assistPlayer : null
-  const assist =
-    kind === 'pass' && position ? { kind, playerNumber, position } : kind === 'none' ? { kind } : null
-  return isSameAssist(match, hint, assist) ? null : hint
+  return { kind, playerNumber, position }
 }
 
 /** Fills in the assist with the suggested pass. A player unknown there stays to be chosen. */

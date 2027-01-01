@@ -1,5 +1,12 @@
 import { describe, expect, test } from 'vitest'
-import { acceptAssistHint, findDifferentPass, getAssistHint } from './assistHints'
+import {
+  acceptAssistHint,
+  findDifferentPass,
+  getAssistCarry,
+  getAssistHint,
+  getDraftCarry,
+  getScreenCarry,
+} from './assistHints'
 import {
   correctStep,
   createAttack,
@@ -107,6 +114,51 @@ test.each<[string, AttackStep[], number | null | undefined, number | undefined]>
 ])('ostatnie podanie: %s', (_name, steps, playerNumber, x) => {
   const last = getLastPass({ startPosition: { x: 30, y: 20 }, steps })
   expect([last?.playerNumber, last?.position.x]).toEqual([playerNumber, x])
+})
+
+const at = (x: number, y: number) => ({ x, y })
+const lead = (x: number, y: number): AttackStep => ({ kind: 'dribble', to: at(x, y), playerNumber: 9 })
+
+test.each<[string, AttackStep[], { x: number; y: number }[]]>([
+  ['strzał prosto z podania', [pass(60, 30)], []],
+  ['jedno prowadzenie', [pass(60, 30), lead(88, 40)], [at(60, 30)]],
+  ['kilka prowadzeń', [pass(60, 30), lead(70, 50), run, lead(88, 40)], [at(60, 30), at(70, 50)]],
+  ['prowadzenie tylko przed podaniem', [lead(40, 20), pass(60, 30)], []],
+])('prowadzenie po ostatnim podaniu: %s', (_name, steps, carry) => {
+  expect(getLastPass({ startPosition: at(30, 20), steps })?.carry).toEqual(carry)
+})
+
+describe('prowadzenie między asystą a golem', () => {
+  const assist = { kind: 'pass', playerNumber: 7, position: at(30, 20) } as const
+  const assisted: Shot = { ...goal, assist }
+  const carryOf = (shot: Shot, attacks = [attack]) =>
+    getAssistCarry(matchWith({ events: [shot], attacks }), shot)
+
+  test('jest pokazane tylko wtedy, gdy asysta zgadza się z rysunkiem', () => {
+    expect(carryOf(assisted)).toEqual([at(60, 30)])
+    expect(carryOf({ ...goal, assist: { ...assist, playerNumber: 8 } })).toEqual([])
+    expect(carryOf({ ...goal, assist: { ...assist, position: at(80, 90) } })).toEqual([])
+    expect(carryOf(goal)).toEqual([])
+    expect(carryOf(assisted, [])).toEqual([])
+    expect(carryOf(assisted, [{ ...attack, steps: [pass(60, 30, 7), recovery, dribble] }])).toEqual([])
+  })
+
+  test('pojawia się w formularzu od razu po przyjęciu podpowiedzi', () => {
+    const match = matchWith()
+    const draft = editEvent(match, goal)
+    expect(getDraftCarry(match, draft)).toEqual([])
+    const accepted = acceptAssistHint(draft, getAssistHint(match, draft)!)
+    expect(getDraftCarry(match, accepted)).toEqual([at(60, 30)])
+    expect(getDraftCarry(match, { ...accepted, shotResult: 'saved' })).toEqual([])
+  })
+
+  test('w drugiej połowie na boisku jest obrócone, a na mapie strzałów nie', () => {
+    const late = { ...assisted, seconds: 2110 }
+    const match = matchWith({ events: [late], attacks: [{ ...attack, startSeconds: 2100 }] })
+    expect(getScreenCarry(match, late)).toEqual([at(40, 70)])
+    expect(getDraftCarry(match, editEvent(match, late))).toEqual([at(40, 70)])
+    expect(getAssistCarry(match, late)).toEqual([at(60, 30)])
+  })
 })
 
 const draw = (draft: AttackDraft, target: AttackPick, ...clicks: [x: number, y: number][]) =>

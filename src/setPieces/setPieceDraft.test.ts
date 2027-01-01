@@ -5,6 +5,7 @@ import {
   changeShot,
   clickMap,
   editSetPiece,
+  findMissingParts,
   finishDraft,
   getChosenPlayer,
   getDrawnShot,
@@ -42,6 +43,18 @@ function finish(draft: SetPieceDraft) {
 test('otwarcie i zapis bez zmian daje ten sam fragment', () => {
   const setPiece = fullSetPiece('s1', 'nowy', 900)
   expect(finish(editSetPiece(setPiece))).toEqual(setPiece)
+})
+
+test('brakujące części są wymienione wszystkie naraz, a strzał tylko wtedy, gdy padł', () => {
+  const draft = startDraft('s', 'mecz', null)
+  expect(findMissingParts(draft)).toEqual(['kind', 'ball'])
+  expect(findMissingParts(setEnding(draft, 'shot'))).toEqual([
+    'kind',
+    'ball',
+    'shot-position',
+    'shot-result',
+  ])
+  expect(findMissingParts(withBall())).toEqual([])
 })
 
 test('zapis wymaga rodzaju i miejsca piłki', () => {

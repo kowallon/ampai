@@ -27,6 +27,7 @@ export function MatchForm({ match, onChange }: MatchFormProps) {
       <div className="fields">
         <Field
           label="Data"
+          required
           type="date"
           max="9999-12-31"
           initialText={match.date}
@@ -50,6 +51,7 @@ export function MatchForm({ match, onChange }: MatchFormProps) {
       <div className="fields">
         <Field
           label="Długość połowy (min)"
+          required
           inputMode="numeric"
           initialText={formatNumber(match.halfMinutes)}
           parse={parseHalfMinutes}
@@ -57,6 +59,7 @@ export function MatchForm({ match, onChange }: MatchFormProps) {
         />
         <Field
           label="Długość boiska (m)"
+          required
           inputMode="decimal"
           initialText={formatNumber(match.pitch.lengthMeters)}
           parse={parseMeters}
@@ -66,6 +69,7 @@ export function MatchForm({ match, onChange }: MatchFormProps) {
         />
         <Field
           label="Szerokość boiska (m)"
+          required
           inputMode="decimal"
           initialText={formatNumber(match.pitch.widthMeters)}
           parse={parseMeters}

@@ -1,7 +1,7 @@
 import { getLinkedIds } from './eventHints'
 import { getScreenPosition } from './eventPlaces'
 import type { Assist, Match, PitchPosition, SetPiece } from './match'
-import type { EventDraft } from './matchEvents'
+import type { EventDraft, MissingPart } from './matchEvents'
 
 /** For now only goals are asked about; the data allows an assist in every shot. */
 export function needsAssist({ type, shotResult }: EventDraft): boolean {
@@ -49,20 +49,20 @@ export function getAssistNumbers(match: Match, { team, player, original }: Event
   return numbers.filter((number) => number !== player)
 }
 
-/** Names of the missing parts of the assist, for the message shown to the coach. */
-export function findMissingAssist(match: Match, draft: EventDraft): string[] {
+/** The missing parts of the assist, without which the goal cannot be saved. */
+export function findMissingAssist(match: Match, draft: EventDraft): MissingPart[] {
   if (!needsAssist(draft)) return []
   const kind = getAssistKind(match, draft)
   if (kind === 'none') return []
-  if (kind === null) return isOldGoal(draft) ? [] : ['asysta']
+  if (kind === null) return isAssistRequired(draft) ? ['assist'] : []
 
-  const missing: string[] = []
+  const missing: MissingPart[] = []
   const { assistPlayer } = draft
   const hasPlayer =
     assistPlayer === 'unknown' ||
     (assistPlayer !== null && getAssistNumbers(match, draft).includes(assistPlayer))
-  if (!hasPlayer) missing.push('podający')
-  if (!getAssistPosition(match, draft)) missing.push('miejsce podania')
+  if (!hasPlayer) missing.push('assist-player')
+  if (!getAssistPosition(match, draft)) missing.push('assist-position')
   return missing
 }
 
@@ -82,8 +82,11 @@ export function createAssist(
 }
 
 /** A goal saved before assists existed can be corrected without answering the question. */
-function isOldGoal({ original }: EventDraft): boolean {
-  return original?.type === 'shot' && original.result === 'goal' && original.assist === null
+export function isAssistRequired(draft: EventDraft): boolean {
+  const { original } = draft
+  const isOldGoal =
+    original?.type === 'shot' && original.result === 'goal' && original.assist === null
+  return needsAssist(draft) && !isOldGoal
 }
 
 function getLinkedSetPiece(match: Match, draft: EventDraft): SetPiece | null {

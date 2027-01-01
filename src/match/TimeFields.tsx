@@ -24,7 +24,8 @@ export function TimeFields({ texts, startRequired = false, player, onTexts }: Ti
         label="Początek na nagraniu"
         buttonLabel="Ustaw początek"
         text={texts.start}
-        missing={isStartMissing ? 'Wpisz czas początku.' : undefined}
+        required={startRequired}
+        emptyError={isStartMissing ? 'Wpisz czas początku.' : undefined}
         player={player}
         onText={(start) => onTexts({ start })}
       />
@@ -44,12 +45,24 @@ type TimeFieldProps = {
   buttonLabel: string
   text: string
   /** The message about an empty field, if it cannot be empty. */
-  missing?: string
+  emptyError?: string
+  required?: boolean
+  /** Marks the field in red, after a try to save without the time. */
+  missing?: boolean
   player: PlayerCommands | null
   onText: (text: string) => void
 }
 
-export function TimeField({ label, buttonLabel, text, missing, player, onText }: TimeFieldProps) {
+export function TimeField({
+  label,
+  buttonLabel,
+  text,
+  emptyError,
+  required,
+  missing,
+  player,
+  onText,
+}: TimeFieldProps) {
   const parsed = parseOptionalTime(text)
   return (
     <div className="link-row">
@@ -57,7 +70,9 @@ export function TimeField({ label, buttonLabel, text, missing, player, onText }:
         label={label}
         placeholder="16:41"
         text={text}
-        error={missing ?? ('error' in parsed ? parsed.error : null)}
+        required={required}
+        missing={missing}
+        error={emptyError ?? ('error' in parsed ? parsed.error : null)}
         onText={onText}
       />
       <button

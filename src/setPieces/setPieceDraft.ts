@@ -363,6 +363,24 @@ export function undoArrow(draft: SetPieceDraft): SetPieceDraft {
   )
 }
 
+export type MissingSetPiecePart = 'kind' | 'ball' | 'shot-position' | 'shot-result'
+
+/** All required parts that are still empty; finishDraft names only the first one. */
+export function findMissingParts({
+  setPiece,
+  endingKind,
+  shot,
+}: SetPieceDraft): MissingSetPiecePart[] {
+  const missing: MissingSetPiecePart[] = []
+  if (!setPiece.kind) missing.push('kind')
+  if (!setPiece.ball) missing.push('ball')
+  if (endingKind === 'shot') {
+    if (!shot.position) missing.push('shot-position')
+    if (!shot.result) missing.push('shot-result')
+  }
+  return missing
+}
+
 /** The set piece ready to be saved, or what is missing. */
 export function finishDraft(draft: SetPieceDraft): Parsed<RivalSetPiece> {
   const { setPiece } = draft

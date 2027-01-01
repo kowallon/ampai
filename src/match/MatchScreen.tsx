@@ -14,7 +14,8 @@ import { AttackLegend, AttackPath } from './AttackDrawing'
 import { AttackForm } from './AttackForm'
 import { AttackList } from './AttackList'
 import { findShotOfAttack, releaseShot, removeAttack } from './attacks'
-import { getAssistPosition, pickPlace } from './assists'
+import { getDraftCarry, getScreenCarry } from './assistHints'
+import { getAssistKind, getAssistPosition, pickPlace } from './assists'
 import { BackupControls } from './BackupControls'
 import { BreaksForm } from './BreaksForm'
 import { Field } from './Field'
@@ -23,7 +24,13 @@ import { EventForm } from './EventForm'
 import { EventList } from './EventList'
 import { convertAttack, getScreenAim, getScreenAssist, getScreenPosition } from './eventPlaces'
 import type { Match } from './match'
-import { editEvent, removeEvent, toggleHighlighted, type EventDraft } from './matchEvents'
+import {
+  editEvent,
+  findMissingParts,
+  removeEvent,
+  toggleHighlighted,
+  type EventDraft,
+} from './matchEvents'
 import { reportAddress } from './matchAddress'
 import { parseVideo } from './matchFields'
 import { MatchForm } from './MatchForm'
@@ -119,11 +126,14 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
   /** Never open together with an event, because both use the pitch. */
   const [attackDraft, setAttackDraft] = useState<AttackDraft | null>(null)
   const [wasPlaying, setWasPlaying] = useState(false)
+  /** About the open event or attack. Kept here, because the pitch is marked in red too. */
+  const [triedToSave, setTriedToSave] = useState(false)
   /** The event or attack from the lists whose place is shown on the pitch. */
   const [shownId, setShownId] = useState<string | null>(null)
   const shown = match.events.find(({ id }) => id === shownId)
   const shownAttack = match.attacks.find(({ id }) => id === shownId)
   const isBusy = draft !== null || attackDraft !== null
+  const missing = draft && triedToSave ? findMissingParts(match, draft) : []
 
   const pause = () => {
     setWasPlaying(player?.isPlaying() ?? false)
@@ -138,6 +148,7 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
 
   const closeDraft = () => {
     setDraft(null)
+    setTriedToSave(false)
     if (wasPlaying) player?.play()
   }
 
@@ -149,6 +160,7 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
 
   const closeAttack = () => {
     setAttackDraft(null)
+    setTriedToSave(false)
     if (wasPlaying) player?.play()
   }
 
@@ -197,6 +209,7 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
             assist={
               draft ? getAssistPosition(match, draft) : shown ? getScreenAssist(match, shown) : null
             }
+            carry={draft ? getDraftCarry(match, draft) : shown && getScreenCarry(match, shown)}
             aim={
               draft
                 ? getScreenAim(match, { ...draft, aim: getAim(draft) })
@@ -204,6 +217,10 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
                   ? getScreenAim(match, shown)
                   : null
             }
+            requiredPlaces={
+              draft && (getAssistKind(match, draft) === 'pass' ? 'miejsce akcji i podania' : 'miejsce akcji')
+            }
+            missing={missing.includes('position') || missing.includes('assist-position')}
             onPick={
               draft
                 ? (position) => setDraft(pickPlace(draft, position))
@@ -239,6 +256,8 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
             player={player}
             draft={draft}
             disabled={attackDraft !== null}
+            triedToSave={triedToSave}
+            onFailedSave={() => setTriedToSave(true)}
             onOpen={openDraft}
             onDraft={setDraft}
             onClose={closeDraft}
@@ -249,6 +268,8 @@ function Workspace({ match, video, attempt, player, onPlayer, onChange }: Worksp
             player={player}
             draft={attackDraft}
             disabled={draft !== null}
+            triedToSave={triedToSave}
+            onFailedSave={() => setTriedToSave(true)}
             onOpen={openAttack}
             onDraft={setAttackDraft}
             onClose={closeAttack}

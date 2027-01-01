@@ -4,6 +4,7 @@ import { formatTime } from '../player/time'
 import type { PlayerCommands } from '../player/useYouTubePlayer'
 import { VideoPlayer } from '../player/VideoPlayer'
 import { formatYouTubeLink } from '../player/youtubeLink'
+import { getAssistCarry } from './assistHints'
 import { BackupControls } from './BackupControls'
 import type { Match, MatchEvent, Shot, TeamSide } from './match'
 import { matchAddress } from './matchAddress'
@@ -271,8 +272,8 @@ function ShotMaps({ section, match, sides, shownId, onShow, onClearShown }: Shot
   return (
     <ReportSection section={section} title="Mapa strzałów">
       <p className="hint">
-        Każda drużyna atakuje w prawo, w obu połowach. Strzałka prowadzi od podania do gola, a linia
-        przerywana od strzału do bramki. Kliknij strzał, aby zobaczyć tylko jego i przewinąć film.
+        Każda drużyna atakuje w prawo, w obu połowach. Strzałka prowadzi od podania do gola, linia
+        falista to prowadzenie piłki po podaniu, a przerywana biegnie od strzału do bramki. Kliknij strzał, aby zobaczyć tylko jego i przewinąć film.
       </p>
       <ShotFilters
         filter={filter}
@@ -307,6 +308,7 @@ function ShotMaps({ section, match, sides, shownId, onShow, onClearShown }: Shot
               .map((shot) => ({
                 key: shot.id,
                 shot,
+                carry: getAssistCarry(match, shot),
                 title: `${describeMatchTime(match, shot.seconds)} · ${describeAction(match, shot)}`,
               }))}
             showsAll={!view}

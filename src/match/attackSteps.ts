@@ -42,7 +42,12 @@ export function createStep(
   return { kind, to, playerNumber }
 }
 
-export type LastPass = { playerNumber: number | null; position: PitchPosition }
+export type LastPass = {
+  playerNumber: number | null
+  position: PitchPosition
+  /** Where every later dribble started: first where the pass arrived. Empty without a dribble. */
+  carry: PitchPosition[]
+}
 
 /**
  * Who made the last pass of the attack and from where. The ball may still be led to the shot,
@@ -53,8 +58,9 @@ export function getLastPass(attack: AttackPlaces): LastPass | null {
   for (const [index, { kind, from }] of getDrawnSteps(attack).entries()) {
     if (kind === 'recovery') last = null
     if (kind === 'ground-pass' || kind === 'high-pass') {
-      last = { playerNumber: attack.steps[index]!.playerNumber, position: from }
+      last = { playerNumber: attack.steps[index]!.playerNumber, position: from, carry: [] }
     }
+    if (kind === 'dribble' && last) last = { ...last, carry: [...last.carry, from] }
   }
   return last
 }

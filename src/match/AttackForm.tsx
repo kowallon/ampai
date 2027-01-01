@@ -5,11 +5,14 @@ import type { PlayerCommands } from '../player/useYouTubePlayer'
 import {
   createAttack,
   editAttack,
+  findMissingAttackParts,
   getAttackPick,
   getShotOptions,
+  isTeamRequired,
   setAttackShot,
   setAttackTeam,
   type AttackDraft,
+  type MissingAttackPart,
 } from './attackDraft'
 import { findRunningAttack, getMissingParts, putAttack, removeAttack, toggleAttack } from './attacks'
 import { Choices } from './Choices'
@@ -38,6 +41,9 @@ type AttackFormProps = {
   draft: AttackDraft | null
   /** True while an event is being described; only one thing can use the pitch at a time. */
   disabled: boolean
+  /** Errors are shown only after the first try to save. */
+  triedToSave: boolean
+  onFailedSave: () => void
   onOpen: (draft: AttackDraft) => void
   onDraft: (draft: AttackDraft) => void
   onClose: () => void
@@ -50,6 +56,8 @@ export function AttackForm({
   player,
   draft,
   disabled,
+  triedToSave,
+  onFailedSave,
   onOpen,
   onDraft,
   onClose,
@@ -58,8 +66,6 @@ export function AttackForm({
   const sectionRef = useRef<HTMLElement>(null)
   const [message, setMessage] = useState('')
   const [toggleProblem, setToggleProblem] = useState<string | null>(null)
-  /** Errors are shown only after the first try to save. */
-  const [triedToSave, setTriedToSave] = useState(false)
   const running = findRunningAttack(match.attacks)
   const created = draft && createAttack(match, draft, '')
   const isOpen = draft !== null
@@ -91,7 +97,6 @@ export function AttackForm({
   }
 
   const close = () => {
-    setTriedToSave(false)
     setToggleProblem(null)
     setMessage('')
     onClose()
@@ -101,7 +106,7 @@ export function AttackForm({
     if (!draft) return
     const result = createAttack(match, draft, crypto.randomUUID())
     if ('error' in result) {
-      setTriedToSave(true)
+      onFailedSave()
       return
     }
     const attack = result.value
@@ -132,7 +137,13 @@ export function AttackForm({
         </p>
         {/* Right below the pitch, because the coach uses both by turns. */}
         {draft.startPosition && <StepFields match={match} draft={draft} onDraft={onDraft} />}
-        <AttackFields match={match} player={player} draft={draft} onDraft={onDraft} />
+        <AttackFields
+          match={match}
+          player={player}
+          draft={draft}
+          missing={triedToSave ? findMissingAttackParts(draft) : []}
+          onDraft={onDraft}
+        />
         {triedToSave && created && 'error' in created && (
           <p className="error" role="alert">
             {created.error} Akcji jeszcze nie zapisano.
@@ -224,10 +235,12 @@ type AttackFieldsProps = {
   match: Match
   player: PlayerCommands | null
   draft: AttackDraft
+  /** The required parts to mark in red; empty until the first try to save. */
+  missing: MissingAttackPart[]
   onDraft: (draft: AttackDraft) => void
 }
 
-function AttackFields({ match, player, draft, onDraft }: AttackFieldsProps) {
+function AttackFields({ match, player, draft, missing, onDraft }: AttackFieldsProps) {
   const noteId = useId()
   const change = (changes: Partial<AttackDraft>) => onDraft({ ...draft, ...changes })
   const teamLabels = { home: getTeamName(match, 'home'), away: getTeamName(match, 'away') }
@@ -242,6 +255,8 @@ function AttackFields({ match, player, draft, onDraft }: AttackFieldsProps) {
         label="Początek akcji na nagraniu"
         buttonLabel="Ustaw początek"
         text={draft.startText}
+        required
+        missing={missing.includes('start')}
         player={player}
         onText={(startText) => change({ startText })}
       />
@@ -249,6 +264,8 @@ function AttackFields({ match, player, draft, onDraft }: AttackFieldsProps) {
         label="Kto atakuje?"
         options={toOptions(teamLabels)}
         chosen={draft.team}
+        required={isTeamRequired(draft)}
+        missing={missing.includes('team')}
         onChoose={(team) => onDraft(setAttackTeam(match, draft, team))}
       />
       <Choices
@@ -268,6 +285,7 @@ function AttackFields({ match, player, draft, onDraft }: AttackFieldsProps) {
         label="Efekt"
         options={endOptions}
         chosen={draft.endKind}
+        required
         onChoose={(endKind) => change({ endKind })}
       />
       {draft.endKind === 'shot' &&
@@ -276,10 +294,12 @@ function AttackFields({ match, player, draft, onDraft }: AttackFieldsProps) {
             label="Który strzał?"
             options={shots.map((shot) => [shot.id, describeEvent(match, shot)])}
             chosen={draft.shotId}
+            required
+            missing={missing.includes('shot')}
             onChoose={(shotId) => onDraft(setAttackShot(match, draft, shotId))}
           />
         ) : (
-          <p className="hint">
+          <p className={missing.includes('shot') ? 'error' : 'hint'}>
             Nie ma pasującego strzału po początku akcji. Najpierw zapisz strzał klawiszem S.
           </p>
         ))}
@@ -289,6 +309,8 @@ function AttackFields({ match, player, draft, onDraft }: AttackFieldsProps) {
             label="Koniec akcji na nagraniu"
             buttonLabel="Ustaw koniec"
             text={draft.endText}
+            required
+            missing={missing.includes('end')}
             player={player}
             onText={(endText) => change({ endText })}
           />

@@ -8,6 +8,7 @@ import {
   getAssistNumbers,
   getAssistPosition,
   getPickTarget,
+  isAssistRequired,
   needsAssist,
 } from './assists'
 import { findAttackOfShot, getAttackOption, getLinkedAttack, linkShot, releaseShot } from './attacks'
@@ -18,6 +19,7 @@ import type { Match, MatchEvent } from './match'
 import {
   createEvent,
   findDraftProblem,
+  findMissingParts,
   getPlayerNumbers,
   needsPlayer,
   putEvent,
@@ -28,6 +30,7 @@ import {
   undoAdded,
   type AddedEvent,
   type EventDraft,
+  type MissingPart,
 } from './matchEvents'
 import { parseOptionalTime } from './matchFields'
 import {
@@ -65,6 +68,9 @@ type EventFormProps = {
   draft: EventDraft | null
   /** True while a key action is being described: the form is hidden, but remembers what Z undoes. */
   disabled: boolean
+  /** What is missing is shown only after the first try to save. The pitch needs it too. */
+  triedToSave: boolean
+  onFailedSave: () => void
   /** Starts a draft and pauses the video. */
   onOpen: (draft: EventDraft) => void
   onDraft: (draft: EventDraft) => void
@@ -78,6 +84,8 @@ export function EventForm({
   player,
   draft,
   disabled,
+  triedToSave,
+  onFailedSave,
   onOpen,
   onDraft,
   onClose,
@@ -85,14 +93,13 @@ export function EventForm({
 }: EventFormProps) {
   const sectionRef = useRef<HTMLElement>(null)
   const [startProblem, setStartProblem] = useState<string | null>(null)
-  /** What is missing is shown only after the first try to save. */
-  const [triedToSave, setTriedToSave] = useState(false)
   /** Says what was just added, corrected or undone. */
   const [message, setMessage] = useState('')
   /** The only event that Z may remove. It is found by id, because it may be corrected later. */
   const [added, setAdded] = useState<AddedEvent | null>(null)
   const lastAdded = match.events.find(({ id }) => id === added?.id)
   const draftProblem = draft && triedToSave ? findDraftProblem(match, draft) : null
+  const missing = draft && triedToSave ? findMissingParts(match, draft) : []
   const editedId = draft?.original?.id
 
   // The list is below the form, so on a small screen the opened form could stay out of view.
@@ -118,7 +125,6 @@ export function EventForm({
 
   const close = () => {
     setStartProblem(null)
-    setTriedToSave(false)
     setMessage('')
     onClose()
   }
@@ -127,7 +133,7 @@ export function EventForm({
     if (!draft) return
     const created = createEvent(match, draft, crypto.randomUUID())
     if ('error' in created) {
-      setTriedToSave(true)
+      onFailedSave()
       return
     }
     const event = created.value
@@ -210,10 +216,12 @@ export function EventForm({
 
       {draft ? (
         <>
-          <DraftFields match={match} draft={draft} onDraft={onDraft} />
+          <DraftFields match={match} draft={draft} missing={missing} onDraft={onDraft} />
           <Hints match={match} draft={draft} onDraft={onDraft} />
           {/* After the hints, because a linked set piece changes what is suggested here. */}
-          {needsAssist(draft) && <AssistFields match={match} draft={draft} onDraft={onDraft} />}
+          {needsAssist(draft) && (
+            <AssistFields match={match} draft={draft} missing={missing} onDraft={onDraft} />
+          )}
           {needsAim(draft) && <ShotAimFields match={match} draft={draft} onDraft={onDraft} />}
           {draft.original && <EditFields draft={draft} player={player} onDraft={onDraft} />}
           {draftProblem && (
@@ -263,6 +271,7 @@ function EditFields({ draft, player, onDraft }: EditFieldsProps) {
         <TextField
           label="Czas na nagraniu"
           placeholder="16:41"
+          required
           text={draft.timeText}
           error={'error' in time ? time.error : time.value === null ? 'Wpisz czas akcji.' : null}
           onText={(text) => onDraft(setDraftTime(draft, text))}
@@ -297,7 +306,10 @@ type DraftFieldsProps = {
   onDraft: (draft: EventDraft) => void
 }
 
-function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
+/** The required parts to mark in red; empty until the first try to save. */
+type MissingProps = { missing: MissingPart[] }
+
+function DraftFields({ match, draft, missing, onDraft }: DraftFieldsProps & MissingProps) {
   const change = (changes: Partial<EventDraft>) => onDraft({ ...draft, ...changes })
   const teamLabels = {
     home: getTeamName(match, 'home'),
@@ -311,6 +323,8 @@ function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
         label={isOwnGoal ? 'Dla kogo gol?' : TEAM_QUESTIONS[draft.type]}
         options={toOptions(teamLabels)}
         chosen={draft.team}
+        required
+        missing={missing.includes('team')}
         onChoose={(team) => onDraft(setDraftTeam(draft, team))}
       />
       {draft.type === 'set-piece' && (
@@ -318,6 +332,8 @@ function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
           label="Rodzaj"
           options={toOptions(SET_PIECE_KIND_LABELS)}
           chosen={draft.setPieceKind}
+          required
+          missing={missing.includes('kind')}
           onChoose={(setPieceKind) => change({ setPieceKind })}
         />
       )}
@@ -327,6 +343,8 @@ function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
           label={draft.team ? 'Zawodnik' : 'Zawodnik (numery po wybraniu drużyny)'}
           options={toPlayerOptions(getPlayerNumbers(match, draft))}
           chosen={draft.player}
+          required
+          missing={missing.includes('player')}
           onChoose={(player) => change({ player })}
         />
       )}
@@ -335,6 +353,8 @@ function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
           label="Wynik"
           options={toOptions(SHOT_RESULT_LABELS)}
           chosen={draft.shotResult}
+          required
+          missing={missing.includes('result')}
           onChoose={(shotResult) => change({ shotResult })}
         />
       )}
@@ -343,6 +363,8 @@ function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
           label="Wynik"
           options={toOptions(SET_PIECE_RESULT_LABELS)}
           chosen={draft.setPieceResult}
+          required
+          missing={missing.includes('result')}
           onChoose={(setPieceResult) =>
             // Another result means that no shot came from this set piece.
             change({ setPieceResult, ...(setPieceResult !== 'shot' && { linkedIds: [] }) })
@@ -354,6 +376,8 @@ function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
           label="Wynik"
           options={toOptions(LOSS_RESULT_LABELS)}
           chosen={draft.lossResult}
+          required
+          missing={missing.includes('result')}
           onChoose={(lossResult) => change({ lossResult })}
         />
       )}
@@ -361,7 +385,7 @@ function DraftFields({ match, draft, onDraft }: DraftFieldsProps) {
   )
 }
 
-function AssistFields({ match, draft, onDraft }: DraftFieldsProps) {
+function AssistFields({ match, draft, missing, onDraft }: DraftFieldsProps & MissingProps) {
   const kind = getAssistKind(match, draft)
   const hint = getAssistHint(match, draft)
 
@@ -379,6 +403,8 @@ function AssistFields({ match, draft, onDraft }: DraftFieldsProps) {
         label="Asysta?"
         options={toOptions(ASSIST_LABELS)}
         chosen={kind}
+        required={isAssistRequired(draft)}
+        missing={missing.includes('assist')}
         onChoose={(assistKind) => onDraft({ ...draft, assistKind })}
       />
       {kind === 'pass' && (
@@ -387,6 +413,8 @@ function AssistFields({ match, draft, onDraft }: DraftFieldsProps) {
             label={draft.team ? 'Podający' : 'Podający (numery po wybraniu drużyny)'}
             options={toPlayerOptions(getAssistNumbers(match, draft))}
             chosen={draft.assistPlayer}
+            required
+            missing={missing.includes('assist-player')}
             onChoose={(assistPlayer) => onDraft({ ...draft, assistPlayer })}
           />
           <Choices

@@ -7,6 +7,7 @@ export const TEST_QUESTION = 'Napisz jednym zdaniem, czym jest rzut rożny.'
 const CHAT_PROBLEMS: Record<Exclude<ChatProblem, 'key'>, string> = {
   limit:
     'Limit konta OpenRouter jest wyczerpany albo darmowy model ma teraz za dużo zapytań. Spróbuj później.',
+  overloaded: 'Darmowy model jest chwilowo przeciążony. Spróbuj ponownie za kilka sekund.',
   unavailable:
     'Model jest teraz niedostępny. Mogą go też blokować ustawienia prywatności Twojego konta OpenRouter.',
   timeout: 'Model nie odpowiedział na czas. Spróbuj ponownie za chwilę.',

@@ -8,6 +8,8 @@ export type ChatProblem =
   /** The key is wrong, removed or expired. */
   | 'key'
   | 'limit'
+  /** The provider of the model is busy. The coach's own limit is not used up. */
+  | 'overloaded'
   | 'unavailable'
   | 'timeout'
   | 'offline'
@@ -35,10 +37,16 @@ export async function askModel(key: string, question: string): Promise<ChatResul
         messages: [{ role: 'user', content: question }],
         // This model always reasons, by default as long as it can.
         reasoning: { effort: 'low' },
+        // Only providers that do not collect what they get.
+        provider: { data_collection: 'deny' },
       }),
       signal: AbortSignal.timeout(TIMEOUT_MS),
     })
-    if (!response.ok) return { ok: false, problem: problemOf(response.status) }
+    if (!response.ok) {
+      const body: unknown = await response.json().catch(() => null)
+      const problem = isOverloaded(body) ? 'overloaded' : problemOf(response.status)
+      return { ok: false, problem }
+    }
     return readResult(await response.json())
   } catch (error) {
     return { ok: false, problem: problemOfException(error) }
@@ -52,14 +60,17 @@ const readCompletion = object({
 })
 
 const readError = object({ error: object({ code: number }) })
-const readChoiceError = object({ choices: list(readError) })
+const readOverload = object({ error: object({ metadata: object({ limit_source: text }) }) })
+const readChoices = object({ choices: list((choice) => choice) })
 
 /** The answer comes from the network, so every field is checked. */
 function readResult(body: unknown): ChatResult {
   // The model can fail after the server has already sent the status 200.
-  const errorCode =
-    tryRead(readError, body)?.error.code ?? tryRead(readChoiceError, body)?.choices[0]?.error.code
-  if (errorCode !== undefined) return { ok: false, problem: problemOf(errorCode) }
+  for (const part of [body, tryRead(readChoices, body)?.choices[0]]) {
+    const code = tryRead(readError, part)?.error.code
+    if (code === undefined) continue
+    return { ok: false, problem: isOverloaded(part) ? 'overloaded' : problemOf(code) }
+  }
 
   const completion = tryRead(readCompletion, body)
   const answer = completion?.choices[0]?.message.content.trim()
@@ -81,6 +92,15 @@ function tryRead<Value>(read: (value: unknown) => Value, value: unknown): Value 
   } catch {
     return null
   }
+}
+
+/**
+ * The status 429 means both a used up limit of the account and a busy provider.
+ * The documentation does not explain this field, so without it the error stays a limit.
+ */
+function isOverloaded(body: unknown): boolean {
+  const limitSource = tryRead(readOverload, body)?.error.metadata.limit_source
+  return limitSource?.startsWith('upstream_') ?? false
 }
 
 function problemOf(status: number): ChatProblem {

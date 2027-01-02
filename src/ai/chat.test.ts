@@ -36,6 +36,7 @@ test('pytanie ma klucz tylko w nagłówku i czeka najwyżej 60 sekund', async ()
     model: 'z-ai/glm-5.3:free',
     messages: [{ role: 'user', content: 'Pytanie?' }],
     reasoning: { effort: 'low' },
+    provider: { data_collection: 'deny' },
   })
   expect(timeout).toHaveBeenCalledWith(60_000)
 })
@@ -72,6 +73,37 @@ test.each([
   ['obok urwanego tekstu', { ...COMPLETION, choices: [{ ...COMPLETION.choices[0], error: { code: 429 } }] }],
 ])('błąd ze statusem 200 %s', async (_, body) => {
   answer(body)
+  expect(await askModel('k', 'p')).toEqual({ ok: false, problem: 'limit' })
+})
+
+// The shape of a real answer from 2027-01-02.
+const OVERLOADED = {
+  code: 429,
+  message: 'Provider returned error',
+  metadata: { provider_error_code: 'overloaded', limit_source: 'upstream_provider_shared_pool' },
+}
+
+test.each([
+  ['ze statusem 429', { error: OVERLOADED }, 429],
+  ['ze statusem 200', { error: OVERLOADED }, 200],
+  ['obok urwanego tekstu', { ...COMPLETION, choices: [{ error: OVERLOADED }] }, 200],
+])('przeciążony model to nie limit konta: %s', async (_, body, status) => {
+  answer(body, status)
+  expect(await askModel('k', 'p')).toEqual({ ok: false, problem: 'overloaded' })
+  expect(fetchMock).toHaveBeenCalledOnce()
+})
+
+test.each([
+  ['limit konta', { error: { code: 429, metadata: { limit_source: 'openrouter_new_account' } } }],
+  ['nieznany powód', { error: { code: 429, metadata: { limit_source: 5 } } }],
+  ['pusta treść', null],
+])('inne błędy 429 zostają limitem: %s', async (_, body) => {
+  answer(body, 429)
+  expect(await askModel('k', 'p')).toEqual({ ok: false, problem: 'limit' })
+})
+
+test('błąd 429 bez JSON-a zostaje limitem', async () => {
+  fetchMock.mockResolvedValue(new Response('<html>', { status: 429 }))
   expect(await askModel('k', 'p')).toEqual({ ok: false, problem: 'limit' })
 })
 

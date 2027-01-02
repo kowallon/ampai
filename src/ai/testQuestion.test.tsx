@@ -68,6 +68,18 @@ test('wyczerpany limit daje komunikat i nie rozłącza, a kolejna próba go usuw
   expect(screen.queryByRole('alert')).not.toBeInTheDocument()
 })
 
+test('przeciążony model prosi o ponowienie za kilka sekund i nie mówi o limicie', async () => {
+  const error = { code: 429, metadata: { limit_source: 'upstream_provider_shared_pool' } }
+  fetchMock.mockResolvedValue(new Response(JSON.stringify({ error }), { status: 429 }))
+  render(<App />)
+  fireEvent.click(button())
+
+  const alert = await screen.findByRole('alert')
+  expect(alert).toHaveTextContent(/przeciążony.*za kilka sekund/i)
+  expect(alert).not.toHaveTextContent(/limit/i)
+  expect(button()).toBeEnabled()
+})
+
 test('wygasły klucz rozłącza i proponuje nowe połączenie', async () => {
   fetchMock.mockResolvedValue(new Response('{}', { status: 401 }))
   render(<App />)

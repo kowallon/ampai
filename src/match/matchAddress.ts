@@ -4,13 +4,15 @@ const PREFIX = '#mecz='
 const REPORT_SUFFIX = '/raport'
 const TEAM_PREFIX = '#druzyna='
 const RIVAL_PREFIX = '#rywal='
+export const AI_ADDRESS = '#ai'
 
 export type OpenScreen =
   | { screen: 'match' | 'report'; id: string }
   | { screen: 'rival'; id: string }
   | { screen: 'team'; name: string }
+  | { screen: 'ai' }
 
-/** The open match, team or rival is kept in the address, so refreshing and the Back button work. */
+/** The open screen is kept in the address, so refreshing and the Back button work. */
 export function useOpenScreen(): OpenScreen | null {
   // React compares snapshots, and a new object every time would never be equal.
   return parseAddress(useSyncExternalStore(subscribe, () => location.hash))
@@ -34,6 +36,7 @@ export function rivalAddress(id: string): string {
 }
 
 export function parseAddress(hash: string): OpenScreen | null {
+  if (hash === AI_ADDRESS) return { screen: 'ai' }
   if (hash.startsWith(TEAM_PREFIX)) return parseTeamAddress(hash)
   if (hash.startsWith(RIVAL_PREFIX)) {
     const id = hash.slice(RIVAL_PREFIX.length)

@@ -1,12 +1,14 @@
 # AmpAi
 
 Narzędzie dla trenera ampfutbolu: ogląda nagranie, zaznacza zdarzenia, dostaje raport i układa odprawę.
-Teraz trwa **etap 1**: wersja manualna, bez AI.
+Teraz trwa **etap 2**: wnioski AI z jednego meczu, nadal bez backendu i kont AmpAi. Wersja manualna z etapu 1 działa i ma działać dalej bez AI.
 
 Źródła prawdy (tylko lokalnie, folder `docs/` nie trafia do repozytorium; przeczytaj odpowiedni fragment przed pracą nad funkcją):
 
+- `docs/etap-2.md`: zakres i decyzje etapu 2, format danych dla modelu, evals
+- `docs/implementation_plan_2.md`: kroki i postęp etapu 2; przy różnicach ma pierwszeństwo przed `etap-2.md`
 - `docs/AmpAi zakres etapu 1.md`: ekrany, zdarzenia, model danych, podział na tygodnie, przypadki do przetestowania
-- `docs/AmpAi plan projektu i nauki AI Engineeringu.md`: szerszy plan i przepisy ampfutbolu
+- `docs/plan_projektu.md`: szerszy plan i przepisy ampfutbolu
 
 ## Współpraca
 
@@ -18,7 +20,7 @@ Teraz trwa **etap 1**: wersja manualna, bez AI.
 ## Technologia
 
 - React i TypeScript w trybie `strict`; boisko i wykresy w SVG.
-- Aplikacja działa w całości w przeglądarce, na GitHub Pages. W etapie 1 nie ma backendu, kont ani AI.
+- Aplikacja działa w całości w przeglądarce, na GitHub Pages. W etapie 2 nadal nie ma backendu ani kont AmpAi.
 - Dane trenera są w IndexedDB, a kopią zapasową jest pobierany plik analizy.
 - Teksty w interfejsie po polsku, nazwy w kodzie po angielsku.
 
@@ -32,6 +34,14 @@ Teraz trwa **etap 1**: wersja manualna, bez AI.
 - Statystyki liczy zwykły, przetestowany kod.
 - Plik analizy ma numer wersji formatu. Nowa wersja aplikacji musi otwierać starsze dane.
 - To nie jest piłka 11-osobowa: nie ma spalonego, wślizg to przewinienie, a z autu wznawia się nogą.
+
+## Zasady AI
+
+- AI jest opcjonalne. Bez połączenia, internetu albo limitu reszta aplikacji działa jak dotąd.
+- Trener używa własnego konta OpenRouter. Klucz jest tylko w pamięci strony: nigdy w repozytorium, `localStorage`, `sessionStorage`, IndexedDB, pliku meczu, adresie ani logach.
+- Liczby liczy kod, a model tylko je opisuje. Odpowiedź modelu to niepewne dane: sprawdza ją kod, a przyjmuje trener.
+- Do modelu nie wysyłaj nazw drużyn, nazwisk, notatek, wniosków trenera, ręki bramkarza ani linku do filmu.
+- Testy w `npm test` nigdy nie pytają prawdziwego modelu.
 
 ## Prywatność i YouTube
 

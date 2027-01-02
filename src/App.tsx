@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from 'react'
+import { AiScreen } from './ai/AiScreen'
 import { createMatch, type Match } from './match/match'
-import { matchAddress, useOpenScreen } from './match/matchAddress'
+import { AI_ADDRESS, matchAddress, useOpenScreen } from './match/matchAddress'
 import { getToday } from './match/matchLabels'
 import { MatchList } from './match/MatchList'
 import { MatchScreen } from './match/MatchScreen'
@@ -56,6 +57,8 @@ export function App() {
         <TeamScreen key={open.name} name={open.name} unsavedRef={unsavedRef} />
       ) : open?.screen === 'rival' ? (
         <RivalScreen key={open.id} id={open.id} unsavedRef={unsavedRivalRef} />
+      ) : open?.screen === 'ai' ? (
+        <AiScreen unsavedRef={unsavedRef} unsavedRivalRef={unsavedRivalRef} />
       ) : open ? (
         <MatchScreen key={open.id} id={open.id} unsavedRef={unsavedRef} />
       ) : (
@@ -70,6 +73,10 @@ export function App() {
             onCreate={createAndOpen}
           />
           <RivalList unsavedRef={unsavedRivalRef} />
+          {/* Only here, where no unfinished event could be lost by leaving the screen. */}
+          <p>
+            <a href={AI_ADDRESS}>Połączenie z AI</a> <span className="hint">(opcjonalne)</span>
+          </p>
         </>
       )}
     </main>

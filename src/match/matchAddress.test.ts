@@ -1,5 +1,12 @@
 import { expect, test } from 'vitest'
-import { matchAddress, parseAddress, reportAddress, rivalAddress, teamAddress } from './matchAddress'
+import {
+  AI_ADDRESS,
+  matchAddress,
+  parseAddress,
+  reportAddress,
+  rivalAddress,
+  teamAddress,
+} from './matchAddress'
 
 test('adresy meczu i raportu', () => {
   expect(parseAddress(matchAddress('a'))).toEqual({ screen: 'match', id: 'a' })
@@ -11,6 +18,11 @@ test('adresy meczu i raportu', () => {
 test('adres rywala', () => {
   expect(parseAddress(rivalAddress('a'))).toEqual({ screen: 'rival', id: 'a' })
   expect(parseAddress('#rywal=')).toBeNull()
+})
+
+test('adres połączenia z AI', () => {
+  expect(parseAddress(AI_ADDRESS)).toEqual({ screen: 'ai' })
+  expect(parseAddress('#ai2')).toBeNull()
 })
 
 test.each(['Żółci Łódź', 'AMP/raport', '100% #1 & Co', 'a=b?c'])(
